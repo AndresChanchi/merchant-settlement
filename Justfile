@@ -31,7 +31,7 @@ test-off-chain:
 # --- Devnet (Yaci DevKit) ---
 test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'
-    @just -f devnet/Justfile test
+    @CARDANO_INIT_REQUIRE_DEVNET=1 just -f devnet/Justfile test
 
 # --- Aggregate tasks ---
 build: build-on-chain build-off-chain

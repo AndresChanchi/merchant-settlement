@@ -48,3 +48,7 @@ formal-methods component when introduced.
 
 Tests must establish traceability to the relevant
 financial or security properties.
+
+## Merchant implementation
+
+- [Root authorization](merchant-authorization.md)

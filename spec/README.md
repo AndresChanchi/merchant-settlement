@@ -56,3 +56,5 @@ financial or security properties.
 - [Merchant account anchor](merchant-account.md)
 - [Independent treasury](treasury.md)
 - [Payment intent lifecycle](payment-intent.md)
+
+- [Off-chain merchant ABI and ledger integration](off-chain-abi.md)

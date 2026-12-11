@@ -9,3 +9,6 @@
 // bundle.
 export * from "./contract.js";
 export * from "./settings.js";
+
+export * from "./merchant/abi.js";
+export * from "./merchant/protocol.js";

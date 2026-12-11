@@ -1,0 +1,6 @@
+[tools]
+bun = "1.4.5"
+node = "26.14.0"
+just = "1.59.0"
+"github:aiken-lang/aiken" = "1.1.24"
+"npm:@bloxbean/yaci-devkit" = "0.12.0"

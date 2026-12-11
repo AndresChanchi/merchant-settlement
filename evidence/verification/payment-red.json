@@ -1,0 +1,137 @@
+{
+  "phase": "payment-red",
+  "seed": 3182733106,
+  "summary": {
+    "total": 149,
+    "passed": 140,
+    "failed": 9,
+    "kind": {
+      "unit": 142,
+      "property": 7
+    }
+  },
+  "failed": [
+    [
+      "payment",
+      "cancel_early_authorized"
+    ],
+    [
+      "payment",
+      "cancel_expired_permissionless"
+    ],
+    [
+      "payment",
+      "fund_exact_even_after_fee_change"
+    ],
+    [
+      "payment",
+      "issue_authorized"
+    ],
+    [
+      "payment",
+      "prop_settlement_exact"
+    ],
+    [
+      "payment",
+      "refund_early_both_authorized"
+    ],
+    [
+      "payment",
+      "refund_expired_permissionless"
+    ],
+    [
+      "payment",
+      "settle_permissionless"
+    ],
+    [
+      "payment",
+      "settle_zero_fee"
+    ]
+  ],
+  "modules": [
+    {
+      "name": "accounting/fees.test",
+      "summary": {
+        "total": 14,
+        "passed": 14,
+        "failed": 0,
+        "kind": {
+          "unit": 10,
+          "property": 4
+        }
+      }
+    },
+    {
+      "name": "authorization/root.test",
+      "summary": {
+        "total": 15,
+        "passed": 15,
+        "failed": 0,
+        "kind": {
+          "unit": 14,
+          "property": 1
+        }
+      }
+    },
+    {
+      "name": "giftcard",
+      "summary": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "kind": {
+          "unit": 7,
+          "property": 0
+        }
+      }
+    },
+    {
+      "name": "identity/jwk_snapshot.test",
+      "summary": {
+        "total": 17,
+        "passed": 17,
+        "failed": 0,
+        "kind": {
+          "unit": 17,
+          "property": 0
+        }
+      }
+    },
+    {
+      "name": "merchant",
+      "summary": {
+        "total": 17,
+        "passed": 17,
+        "failed": 0,
+        "kind": {
+          "unit": 17,
+          "property": 0
+        }
+      }
+    },
+    {
+      "name": "payment",
+      "summary": {
+        "total": 47,
+        "passed": 38,
+        "failed": 9,
+        "kind": {
+          "unit": 46,
+          "property": 1
+        }
+      }
+    },
+    {
+      "name": "treasury",
+      "summary": {
+        "total": 32,
+        "passed": 32,
+        "failed": 0,
+        "kind": {
+          "unit": 31,
+          "property": 1
+        }
+      }
+    }
+  ]
+}

@@ -34,3 +34,14 @@ tests do not assert that the external service ran.
 
 Source patterns: https://github.com/LIT-Protocol/chipotle/tree/main/examples/lit-triggers
 and https://github.com/LIT-Protocol/chipotle/blob/main/examples/chipotle-primitives/lit-action-signing.js
+
+## Cardano verification primitive
+
+`on-chain/lib/identity/jwk_snapshot.ak` implements the same byte encoding,
+signature verification and conservative finite-interval freshness predicate.
+Its fixed test vector was generated and verified using Node's secp256k1
+implementation, normalized to low-S. This is a test signature, not a Lit
+attestation. The registry's actual mint/spend validator must additionally
+authenticate its own input, continuation, immutable oracle policy and
+deployment identity, and derive interval bounds from the ledger transaction.
+No registry deployment or zkLogin proof verification is claimed by this step.

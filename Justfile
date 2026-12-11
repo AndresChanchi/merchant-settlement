@@ -40,7 +40,10 @@ build: build-on-chain build-off-chain
 # Build the blueprint first (consumers read ../blueprint/plutus.json), then run
 # each component's tests in role order. A fullstack `protocol` component is the
 # blueprint producer, so it builds and tests first.
-test: build-on-chain test-on-chain test-off-chain test-integration
+test-oracle:
+    @node --test tools/openid-oracle/action.test.mjs
+
+test: build-on-chain test-on-chain test-off-chain test-oracle test-integration
     @echo '{{BOLD + BLACK + BG_GREEN}}  ✓  All tests passed  {{NORMAL}}'
 
 clean:

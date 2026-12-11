@@ -1,0 +1,17 @@
+import { describe, expect, it } from 'vitest';
+import { markerName, seedData, rootData, authorized, accountData, feeData, intentData, lotData, redeemer, assetUnit } from './abi.js';
+const a='01'.repeat(28), b='02'.repeat(28), c='03'.repeat(28), marker='aa'.repeat(32), asset={policy:'22'.repeat(28),name:'555344'};
+const root={members:[a,b],threshold:2};
+const t={marker,merchant:marker,asset,gross:10000n,feeBps:100n,feeKey:b,expiresAt:10000n,reserveKey:a,reserveAda:4000000n};
+const C=(alternative:number,fields:unknown[])=>({alternative,fields});
+describe('Merchant ABI (CIP-57 field order)',()=>{
+ it('matches shared Aiken marker vector',()=>{const txHash='ab'.repeat(32);expect(seedData({txHash,outputIndex:0})).toEqual(C(0,[txHash,0]));expect(markerName({txHash,outputIndex:0})).toBe('25d43aad349bd095ecfccad664d3796580d0a4d7368a16755942107b739dac9c');expect(markerName({txHash,outputIndex:24})).toBe('3ddd07517205dd8a745887c33a09da0e4a5d63dca1f151ceeedaeeda0551c52b');});
+ it('encodes threshold policy',()=>{expect(rootData(root)).toEqual(C(0,[[a,b],2]));expect(authorized(root,[a,a,c])).toBe(false);expect(authorized(root,[b,a])).toBe(true);expect(()=>rootData({members:[a,a],threshold:2})).toThrow();});
+ it('encodes account and lot records',()=>{expect(accountData({marker,asset,root,revision:0n})).toEqual(C(0,[marker,asset.policy,asset.name,C(0,[[a,b],2]),1,0n]));expect(lotData({marker,asset})).toEqual(C(0,[marker,asset.policy,asset.name,1]));});
+ it('encodes independent payment settings',()=>{expect(feeData({paused:false,rate:100n,key:b})).toEqual(C(0,[C(0,[C(0,[]),100n,b])]));expect(feeData({paused:true,rate:0n,key:b})).toEqual(C(0,[C(0,[C(1,[]),0n,b])]));});
+ it('encodes immutable terms and option customer',()=>{const fields=[marker,marker,asset.policy,asset.name,10000n,100n,b,10000n,a,4000000n,1];expect(intentData({terms:t,customer:null})).toEqual(C(0,[C(0,fields),C(1,[])]));expect(intentData({terms:t,customer:c})).toEqual(C(0,[C(0,fields),C(0,[c])]));});
+ it('preserves full bigint precision',()=>{const gross=9223372036854775807n;expect(intentData({terms:{...t,gross},customer:null})).toEqual(C(0,[C(0,[marker,marker,asset.policy,asset.name,gross,100n,b,10000n,a,4000000n,1]),C(1,[])]));});
+ it('rejects invalid monetary and identifier domain',()=>{expect(()=>intentData({terms:{...t,gross:0n},customer:null})).toThrow();expect(()=>feeData({paused:false,rate:201n,key:a})).toThrow();expect(()=>assetUnit({policy:'',name:'00'})).toThrow();expect(()=>markerName({txHash:'ab'.repeat(32),outputIndex:-1})).toThrow();});
+ it('encodes all action tags and role indices',()=>{const s={txHash:'ab'.repeat(32),outputIndex:0};expect(redeemer.create(s,2)).toEqual(C(0,[C(0,[s.txHash,0]),2]));expect(redeemer.issue(s,2)).toEqual(redeemer.create(s,2));expect(redeemer.rotate(1)).toEqual(C(0,[1]));expect(redeemer.burn(marker)).toEqual(C(1,[marker]));expect(redeemer.fund(0)).toEqual(C(0,[0]));expect(redeemer.settle(2,3,4)).toEqual(C(1,[2,C(0,[3]),4]));expect(redeemer.settle(0,null,1)).toEqual(C(1,[0,C(1,[]),1]));expect(redeemer.refund(0,1)).toEqual(C(2,[0,1]));expect(redeemer.cancel(0)).toEqual(C(3,[0]));expect(redeemer.withdraw()).toEqual(C(0,[]));expect(redeemer.consolidate(0)).toEqual(C(1,[0]));});
+ it('rejects repeated or invalid output roles',()=>{expect(()=>redeemer.settle(0,0,1)).toThrow();expect(()=>redeemer.refund(1,1)).toThrow();expect(()=>redeemer.fund(-1)).toThrow();});
+});

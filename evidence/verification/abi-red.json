@@ -1,0 +1,14 @@
+{
+  "phase": "abi-red",
+  "total": 9,
+  "passed": 2,
+  "failed": [
+    "encodes account and lot records",
+    "encodes all action tags and role indices",
+    "encodes immutable terms and option customer",
+    "encodes independent payment settings",
+    "encodes threshold policy",
+    "matches shared Aiken marker vector",
+    "preserves full bigint precision"
+  ]
+}

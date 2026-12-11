@@ -1,0 +1,174 @@
+# Engineering handoff
+
+This is the project continuation entry point. Read it with `AGENTS.md`,
+`spec/README.md`, the relevant feature specification, the current source and
+Git history. The repository, not an earlier conversation or this checkpoint,
+is authoritative. This page records the last observed checkpoint; verify HEAD
+and working-tree status before changing anything.
+
+## Resume procedure
+
+Repository: https://github.com/AndresChanchi/merchant-settlement
+
+```sh
+git status --short
+git log -12 --oneline
+git rev-parse HEAD
+git ls-files
+```
+
+Use the GitHub connector if available. Otherwise use GitHub's raw content
+endpoint or a read-only clone (pin the actual commit SHA for consistency):
+
+- https://raw.githubusercontent.com/AndresChanchi/merchant-settlement/main/docs/engineering/README.md
+- https://raw.githubusercontent.com/AndresChanchi/merchant-settlement/main/AGENTS.md
+- https://raw.githubusercontent.com/AndresChanchi/merchant-settlement/main/spec/README.md
+- https://api.github.com/repos/AndresChanchi/merchant-settlement/commits/main
+- https://api.github.com/repos/AndresChanchi/merchant-settlement/git/trees/main?recursive=1
+
+Never infer unpublished local changes from the remote. If an owner reports a
+new SHA, verify it or request `git status`/`git diff` only when necessary. Do not
+reset, force-push, rebase published history, overwrite user changes or claim
+execution not observed. If network/DNS fails, use another supported read-only
+route; never disable TLS. Do not expose keys or private witness material.
+
+## Product and engineering decisions
+
+Cardano-native B2B PayFi + DeFi infrastructure: merchant accounts, concurrent
+native-asset treasury lots, authenticated checkout intents, segregated prepaid
+credits, settlement/refunds, bounded fees, threshold authorization, revenue
+allocation, liquidity, sponsorship and explicit versioned migration. Private
+social login and account abstraction are target capabilities, not prerequisites
+for conventional wallet use. No proprietary financial backend/database. No
+unsecured credit, speculative token or fictitious fiat confirmation. Use real
+ledger assets and distinguish test assets from redeemable stablecoins.
+
+Lamport-inspired abstract state, preconditions, authorization, transition,
+frame conditions, postconditions, safety and conditional liveness. eUTxO:
+independent treasury lots; authenticated singleton account anchor; one-shot
+intent marker; read-only shared reference inputs. No global writable balance.
+Idempotency is per logical operation and exact UTxO; reconcile unknown outcomes,
+rollbacks and stale state before rebuilding. Ledger guarantees do not replace
+application-level output allocation or double-satisfaction checks.
+
+Cardano is mandatory. Use Aiken/Plutus V3, MeshJS, CIP-57 as interface seam,
+ContractsLibrary primitives when compatible, CIP-30 conventional wallets,
+provider abstraction and a static client. Domain-oriented modules, exact Int
+and bigint, decimal-string JSON, bounded input sizes. Do not introduce a
+centralized backend or unnecessary dependencies. Never give operators implicit
+spending rights. Preserve valid exits during pause. Measure script CPU/memory,
+transaction size, fees and minimum ADA rather than claiming cost from unit tests.
+
+## Verified checkpoint (2026-12-11)
+
+Owner-provided terminal evidence: `4a8ad16` (signed locally),
+`test(verification): detect financial and cryptographic regressions`.
+Remote publication must be checked independently. Preceding commits include:
+
+- `c22aa28` original cardano-init 0.6.1 scaffold; `a4287e8` problem definition.
+- `5f406d2` pinned toolchain; `b5b5977` mandatory devnet integration.
+- `acb2786` financial domain and trust assumptions; `aec0f2b` concurrent model.
+- `4274877` exact arithmetic; formatting-only scaffold commit (see git log).
+- `e9d99a5` OpenID attestations; `f37f017` Aiken snapshot verification.
+- Adversarial snapshot tests (see git log); `4a8ad16` mutation gate and report.
+
+At that checkpoint: 38 Aiken scenarios (34 unit + 4 properties), 1,000
+iterations per property; eight selected mutants killed, none survived;
+21 off-chain unit tests and six local oracle tests passed in earlier runs.
+See `evidence/verification/accounting-identity-mutations.json`. The original
+Yaci gift-card E2E passed twice with an intervening transient faucet failure;
+it is scaffold evidence only, not a merchant protocol integration test.
+No genuine zkLogin, Lit live execution, JWK registry validator, merchant
+validator, production frontend or Preprod deployment was demonstrated at
+this checkpoint. Check later commits and actual evidence for updates.
+
+## Reproducible toolchain
+
+Use `mise.toml`, `on-chain/aiken.lock` and `off-chain/bun.lock`. Versions at
+checkpoint: Aiken 1.1.24, stdlib v4.0.0, ContractsLibrary Aiken v0.1.0,
+MeshJS 2.0.1, ContractsLibrary MeshJS 0.2.0, fuzz v3.0.0, Bun 1.4.5,
+Node 26.14.0, just 1.59.0, Yaci DevKit 0.12.0. Node must be native Node,
+not a Bun alias. Python 3, Git, jq, curl and Linux/WSL2 available locally.
+Use `mise exec --` to select pinned tools. The repo-local Bun release-age
+exceptions are intentional; do not change the global security policy.
+
+```sh
+mise exec -- just build
+mise exec -- just test-on-chain
+mise exec -- just test-off-chain
+mise exec -- just test-oracle
+(cd on-chain && mise exec -- aiken check --deny --seed 3182733106 --max-success=1000)
+mise exec -- just test-mutations
+mise exec -- just test
+```
+
+The last command includes mandatory real Yaci integration; do not make it
+optional. Fast checks during TDD are not release acceptance. Aiken's `-m`
+filter can select zero scenarios and exit successfully; prefer full tests,
+`--deny` and JSON reports with explicit scenario counts. The `via` grammar
+in v1.1.24 does not accept arbitrary arithmetic; calculate bounds in ordinary
+fuzzer helper functions. `aiken fmt` formats the whole project; review diffs.
+
+Yaci runtime binaries are outside the repo. Cardano Node 11.0.1, Yano
+0.1.0-pre17, Yaci Store 2.0.7 N2C/All and Ogmios 7.0.0 were installed. Aiken
+uses `${XDG_CACHE_HOME:-$HOME/.cache}/aiken/packages/owner-repo-tag.zip`.
+WSL2 intermittently failed GitHub DNS; `curl -4` with verified current host
+addresses via `--resolve` and normal TLS solved archive downloads. Do not
+hardcode transient IPs in project files. Inspect initial devnet logs rather
+than repeated `Cluster not found` messages. Local faucet HTTP 500 is not the
+public Preprod faucet rate limit. E2E duration is dominated by Settings
+proposal windows. Use bounded reconciliation/retry only for transient
+infrastructure errors, never to conceal validator rejection. Never commit
+runtime logs or generated wallet keys.
+
+## Identity / Lit boundary
+
+`tools/openid-oracle` produces bounded, canonical, SHA-256/secp256k1 signed
+Google JWKS snapshots; `on-chain/lib/identity/jwk_snapshot.ak` verifies
+encoding/signature/freshness as pure functions. Fixed vector and selected
+mutations are verified. The registry UTxO, oracle key authorization and live
+Lit action remain separate acceptance targets. Do not treat bootstrap
+self-consistency as trusted oracle identity. Use an operator-funded scoped
+Lit v3 Chipotle action/trigger; no end-user Lit BYOK or Base wallet. Pin the
+action identity and independently authorize the public key. A publisher can
+be untrusted; a signed snapshot is not independent proof of Google's HTTPS
+response. Full automation requires funding and submitting Cardano updates.
+
+Reference: https://github.com/eryxcoop/zklogin-aiken/tree/315893c64eb782634906992d47191489eb0f01c8
+Static review found missing apparent bindings between RSA key and trusted
+JWKS, parsed payload and signed bytes, extracted nonce and derived nonce,
+and complete issuer/audience/JWT expiry validation. These are review findings,
+not a completed audit or exploit demonstration. Do not reuse its proof as
+financial authorization until the constraints and adversarial tests are
+verified. Changing circuit public inputs/constraints requires new proving
+and verification artifacts. Keep JWTs, salts and personal identifiers private.
+Conventional root keys and recovery remain independent of Google/Lit. Use
+https://github.com/LIT-Protocol/chipotle and https://developer.litprotocol.com/
+for current API/runtime evidence; never assume a prover fits a TEE.
+
+## Work order and acceptance
+
+1. Merchant root authorization and persistent account marker mint/rotate,
+   using ContractsLibrary `members_signed`. Authenticate actual inputs,
+   outputs, markers and inline datum; both old and new thresholds rotate.
+2. Independent treasury lots: authorized withdrawals, bounded consolidation,
+   exact value/ADA allocation, merchant isolation and double-satisfaction tests.
+3. Payment issue/fund/settle/refund/cancel. Settings snapshots, exact escrow,
+   marker burn, time bounds and pause-safe exits. Use the accounting helper.
+4. MeshJS API, CIP-57 bindings, ledger reconciliation, real devnet transactions
+   and Preprod smoke; replace gift-card example when real coverage replaces it.
+5. Delegation, sponsorship, revenue allocation, DEX adapter, migration, JWK
+   registry, corrected zkLogin and Lit integration. Deliver working evidence,
+   not feature labels. Keep independent capabilities from blocking core.
+6. Static frontend, documented one-command launch, configurable provider,
+   Preprod addresses/policy IDs and transactions, deployment manifests,
+   economic model, runbooks and final `just build` / `just test`.
+
+Every increment: specification -> RED with actual assertion failure -> GREEN
+-> refactor -> boundary/adversarial/property tests -> mutation where useful
+-> resource measurements -> signed conventional commit. Keep RED local unless
+explicitly recording a test-only branch; do not break the public main branch.
+Do not claim RED was observed for the original accounting phase; it was not.
+Do not claim mainnet readiness before independent review and operational gates.
+Update this handoff with current SHA, commands, evidence and next step at each
+meaningful checkpoint. Avoid replacing historical evidence with fabricated logs.

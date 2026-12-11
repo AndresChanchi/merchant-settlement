@@ -103,3 +103,13 @@ Then run `/cardano-context` to persist Cardano directives into this project. (Ot
 - **`blueprint/plutus.json` is a build artifact**, not source. It won't exist until an on-chain build has run; regenerate it with `just build` rather than editing it by hand.
 - **Keep the interface contract intact.** If you add or swap a component, make it read/write the same `blueprint/` and `.env` keys — that's what keeps the stack composable without per-pair glue.
 - **Don't add a top-level `dev` target** or make one component import another's source. Cross-component coupling belongs in the contract, not the code.
+
+## Project continuity and verification
+
+Read [engineering handoff](docs/engineering/README.md) before resuming.
+Validate the current HEAD and actual test evidence; historical checkpoints
+are not current implementation claims. Use signed conventional commits,
+explicit RED/GREEN assertions, bounded adversarial and property tests.
+Preserve mandatory integration and do not equate empty test selections with
+success. Update the relevant specification with each behavior change and
+refresh the handoff when a meaningful checkpoint is verified.

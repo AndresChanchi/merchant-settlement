@@ -107,8 +107,8 @@ No speculative governance token is required.
 
 ## Development
 
-The project is currently establishing its
-engineering baseline.
+The engineering baseline is verified locally. Merchant protocol
+implementation is in progress; see the engineering handoff.
 
 The following commands originate from the
 generated scaffold:
@@ -124,10 +124,10 @@ instructions will be documented as they are verified.
 
 The merchant settlement protocol is under development.
 
-The current repository contains the initial
-Cardano scaffold and its worked example.
-The financial capabilities described above
-are design objectives, not implemented guarantees.
+The repository includes the upstream scaffold, exact settlement arithmetic,
+local OpenID snapshot signing and Aiken verification primitives. These do
+not yet constitute an implemented merchant payment protocol or zkLogin.
+Consult the engineering handoff and current tests for verified capabilities.
 
 ContractsLibrary is currently pre-release
 and unaudited.
@@ -165,3 +165,8 @@ and sponsored transactions, while retaining conventional wallet access.
 See [financial invariants](spec/invariants.md) and
 [account abstraction](spec/account-abstraction.md). These are specifications,
 not claims of deployed functionality.
+
+## Engineering continuity
+
+See [engineering handoff](docs/engineering/README.md) for the verified
+checkpoint, reproduction commands and next implementation steps.

@@ -56,3 +56,7 @@ clean:
 # Adversarial verification against controlled implementation regressions.
 test-mutations:
     @python3 tools/verification/mutation_gate.py
+
+# Optional Lean model verification (not a ledger integration substitute).
+test-formal:
+    @just -f formal-methods/Justfile test

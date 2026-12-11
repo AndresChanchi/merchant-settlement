@@ -1,0 +1,7 @@
+lean MerchantSettlement.lean
+'MerchantSettlement.exact_conservation' depends on axioms: [propext, Quot.sound]
+'MerchantSettlement.fee_floor' depends on axioms: [propext, Quot.sound]
+'MerchantSettlement.temporal_branches_disjoint' depends on axioms: [propext, Quot.sound]
+'MerchantSettlement.funded_exit_conservation' depends on axioms: [propext, Quot.sound]
+'MerchantSettlement.settled_no_successor' does not depend on any axioms
+'MerchantSettlement.expired_refund_available' does not depend on any axioms

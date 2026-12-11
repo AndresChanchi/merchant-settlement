@@ -1,0 +1,8 @@
+build:
+    lean -o MerchantSettlement.olean MerchantSettlement.lean
+
+test:
+    lean MerchantSettlement.lean
+
+clean:
+    rm -f MerchantSettlement.olean MerchantSettlement.ilean

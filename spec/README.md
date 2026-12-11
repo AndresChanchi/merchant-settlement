@@ -15,6 +15,8 @@ discrepancy must be explicitly reviewed.
 |---|---|---|
 | [Financial domain](domain.md) | Actors, assets, accounts, credits, settlement and accounting | Proposed |
 | [Trust model](trust-model.md) | Security boundaries, authority and external assumptions | Proposed |
+| [Invariants](invariants.md) | Financial safety and operational properties | Proposed |
+| [Account abstraction](account-abstraction.md) | OpenID, JWK oracle, sessions and sponsorship | Proposed |
 | [Gift-card reference](giftcard.md) | Original generated example | Upstream reference |
 
 ## Specification conventions

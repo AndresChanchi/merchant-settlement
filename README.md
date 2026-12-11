@@ -156,3 +156,12 @@ reference code, not original protocol functionality.
 These documents define the intended protocol behavior.
 Implemented guarantees are tracked through the
 corresponding tests and deployment evidence.
+
+## Concurrent settlement and private authentication
+
+Merchant identity is separate from independent treasury UTxOs. The target
+release includes private social authentication, programmable authorization
+and sponsored transactions, while retaining conventional wallet access.
+See [financial invariants](spec/invariants.md) and
+[account abstraction](spec/account-abstraction.md). These are specifications,
+not claims of deployed functionality.

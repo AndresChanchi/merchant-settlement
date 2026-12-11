@@ -1,7 +1,7 @@
 # Trust model
 
 Status: Proposed
-Version: 0.1.0
+Version: 0.2.0
 
 ## 1. Security objective
 
@@ -131,26 +131,14 @@ principal.
 
 ## 7. State authentication
 
-Anyone can create an output at a public script address.
-
-The address alone does not establish that an output
-is a valid protocol state.
-
-A valid state must carry an authenticated marker under
-the expected protocol minting policy and satisfy
-the relevant datum and value constraints.
-
-Marker creation must be unique and constrained by
-the minting policy.
-
-State markers must not be freely transferable to
-arbitrary outputs.
-
-Validators must identify and verify their actual
-consumed input using its output reference.
-
-A terminal state transition must prevent marker reuse
-and obligation replay.
+Public script addresses are not authentication. Merchant accounts and
+intents carry markers minted under the expected policy; validate actual input,
+address, datum, value, identity and every relevant continuation. Markers
+cannot be transferred to arbitrary outputs or recreated after terminal burn.
+Treasury lots are owned assets, not minted claims. Their inline ownership
+references a valid account, with exact asset and address checks. A valid
+direct deposit does not establish settlement of any intent. Reject malformed
+states from recognized balances and prevent double satisfaction across inputs.
 
 ## 8. Adversarial transactions
 
@@ -234,7 +222,7 @@ collecting signatures.
 Collateral exposure, change outputs, transaction fees
 and sponsor authorization require dedicated tests.
 
-Sponsorship is not implemented in the initial protocol.
+Sponsorship is a target capability; it requires separate evidence before use.
 
 ## 12. Asset issuer and external systems
 
@@ -269,25 +257,13 @@ must not be published on-chain.
 
 ## 14. Upgrade and recovery
 
-Validator code is not silently replaced in place.
-
-Protocol evolution requires an explicit versioned
-deployment and migration mechanism.
-
-A migration must preserve authenticated ownership,
-financial balances and outstanding obligations.
-
-Migration must be authorized under the affected
-account's existing security policy.
-
-Rollback cannot reverse transactions already finalized
-on-chain.
-
-Recovery must use explicitly authorized transitions.
-
-Full account closure, release of its reserved ADA,
-signer rotation and migration require further
-specification before implementation.
+Validator code is not silently replaced. Explicit migration preserves
+financial balances, authenticated ownership and outstanding obligations.
+It requires the existing account's authorization. Root rotation additionally
+requires the proposed threshold. Rollback does not undo canonical financial
+history; clients must reconcile chain reorganizations. The persistent account
+anchor and its ADA reserve remain locked in this representation. No full
+account closure is claimed. Recovery policies must be explicit and tested.
 
 ## 15. Verification strategy
 

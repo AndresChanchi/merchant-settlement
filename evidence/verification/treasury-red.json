@@ -1,0 +1,117 @@
+{
+  "phase": "treasury-red",
+  "seed": 3182733106,
+  "summary": {
+    "total": 102,
+    "passed": 95,
+    "failed": 7,
+    "kind": {
+      "unit": 96,
+      "property": 6
+    }
+  },
+  "failed": [
+    [
+      "treasury",
+      "consolidate_preserves_principal_and_ada"
+    ],
+    [
+      "treasury",
+      "consolidate_second_input_accepted"
+    ],
+    [
+      "treasury",
+      "prop_consolidation_conservation"
+    ],
+    [
+      "treasury",
+      "withdraw_authorized"
+    ],
+    [
+      "treasury",
+      "withdraw_independent_lot_same_anchor"
+    ],
+    [
+      "treasury",
+      "withdraw_max_lots_accepted"
+    ],
+    [
+      "treasury",
+      "withdraw_uses_current_root"
+    ]
+  ],
+  "modules": [
+    {
+      "name": "accounting/fees.test",
+      "summary": {
+        "total": 14,
+        "passed": 14,
+        "failed": 0,
+        "kind": {
+          "unit": 10,
+          "property": 4
+        }
+      }
+    },
+    {
+      "name": "authorization/root.test",
+      "summary": {
+        "total": 15,
+        "passed": 15,
+        "failed": 0,
+        "kind": {
+          "unit": 14,
+          "property": 1
+        }
+      }
+    },
+    {
+      "name": "giftcard",
+      "summary": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "kind": {
+          "unit": 7,
+          "property": 0
+        }
+      }
+    },
+    {
+      "name": "identity/jwk_snapshot.test",
+      "summary": {
+        "total": 17,
+        "passed": 17,
+        "failed": 0,
+        "kind": {
+          "unit": 17,
+          "property": 0
+        }
+      }
+    },
+    {
+      "name": "merchant",
+      "summary": {
+        "total": 17,
+        "passed": 17,
+        "failed": 0,
+        "kind": {
+          "unit": 17,
+          "property": 0
+        }
+      }
+    },
+    {
+      "name": "treasury",
+      "summary": {
+        "total": 32,
+        "passed": 25,
+        "failed": 7,
+        "kind": {
+          "unit": 31,
+          "property": 1
+        }
+      }
+    }
+  ]
+}

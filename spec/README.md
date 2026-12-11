@@ -54,3 +54,4 @@ financial or security properties.
 - [Root authorization](merchant-authorization.md)
 
 - [Merchant account anchor](merchant-account.md)
+- [Independent treasury](treasury.md)

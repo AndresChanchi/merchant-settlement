@@ -52,3 +52,7 @@ clean:
     just -f devnet/Justfile clean
     rm -f blueprint/plutus.json
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'
+
+# Adversarial verification against controlled implementation regressions.
+test-mutations:
+    @python3 tools/verification/mutation_gate.py

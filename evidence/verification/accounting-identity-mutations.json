@@ -1,0 +1,103 @@
+{
+  "seed": 3182733106,
+  "baseline": {
+    "total": 38,
+    "passed": 38,
+    "failed": 0,
+    "kind": {
+      "unit": 34,
+      "property": 4
+    }
+  },
+  "baseline_property_iterations": 1000,
+  "mutation_property_iterations": 100,
+  "selected_mutants": 8,
+  "killed": 8,
+  "survived": 0,
+  "results": [
+    {
+      "mutation": "accept_zero_amount",
+      "status": "killed",
+      "expected_failures": [
+        "inv_002_reject_zero_amount"
+      ],
+      "observed_failures": [
+        "inv_002_reject_zero_amount"
+      ]
+    },
+    {
+      "mutation": "accept_amount_above_limit",
+      "status": "killed",
+      "expected_failures": [
+        "inv_002_reject_above_limit"
+      ],
+      "observed_failures": [
+        "inv_002_reject_above_limit"
+      ]
+    },
+    {
+      "mutation": "accept_excessive_fee",
+      "status": "killed",
+      "expected_failures": [
+        "inv_005_reject_above_ceiling"
+      ],
+      "observed_failures": [
+        "inv_005_reject_above_ceiling"
+      ]
+    },
+    {
+      "mutation": "incorrect_fee_denominator",
+      "status": "killed",
+      "expected_failures": [
+        "inv_001_maximum_amount"
+      ],
+      "observed_failures": [
+        "inv_001_exact_conservation",
+        "inv_001_maximum_amount",
+        "prop_fee_floor"
+      ]
+    },
+    {
+      "mutation": "allow_snapshot_replay",
+      "status": "killed",
+      "expected_failures": [
+        "replay_rejected"
+      ],
+      "observed_failures": [
+        "replay_rejected"
+      ]
+    },
+    {
+      "mutation": "allow_expired_snapshot",
+      "status": "killed",
+      "expected_failures": [
+        "expiration_rejected"
+      ],
+      "observed_failures": [
+        "expiration_rejected"
+      ]
+    },
+    {
+      "mutation": "allow_future_observation",
+      "status": "killed",
+      "expected_failures": [
+        "future_observation_rejected"
+      ],
+      "observed_failures": [
+        "future_observation_rejected"
+      ]
+    },
+    {
+      "mutation": "bypass_signature_verification",
+      "status": "killed",
+      "expected_failures": [
+        "altered_keys_rejected",
+        "unauthorized_signer_rejected"
+      ],
+      "observed_failures": [
+        "altered_keys_rejected",
+        "unauthorized_signer_rejected"
+      ]
+    }
+  ]
+}

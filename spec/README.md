@@ -1,25 +1,48 @@
 # Protocol specification
 
-This folder holds the **specification** of merchant-settlement: what the protocol
-does and why it is safe, written as plain text (Markdown) for people to read.
-Nothing in it is executed or built.
+This directory defines the intended financial behavior,
+authorization rules and security properties of the
+protocol.
 
-Use it to design a change before writing validators, and to review changes
-against: if the code and the spec disagree, one of them is wrong.
+Specifications are written before implementation.
 
-## Conventions
-
-- One document per protocol or feature (e.g. `giftcard.md`). Add new ones next
-  to it and list them below.
-- Each document describes **actors**, **assets**, **validators** (parameters,
-  datum, redeemer, and the rules they enforce), **transactions** (inputs,
-  outputs, mint), and the **invariants** the protocol must keep.
-- Keep the spec in step with the code: a pull request that changes a validator
-  updates its spec in the same change.
-- Formal, machine-checked specifications belong to the formal-methods
-  component, not here. This folder is the human-readable source of intent.
+If implementation and specification disagree, the
+discrepancy must be explicitly reviewed.
 
 ## Documents
 
-- [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
-  generated project. Replace it with your own protocol's spec.
+| Document | Purpose | Status |
+|---|---|---|
+| [Financial domain](domain.md) | Actors, assets, accounts, credits, settlement and accounting | Proposed |
+| [Trust model](trust-model.md) | Security boundaries, authority and external assumptions | Proposed |
+| [Gift-card reference](giftcard.md) | Original generated example | Upstream reference |
+
+## Specification conventions
+
+Feature specifications should describe:
+
+- Actors and authorized operations.
+- Assets and state identities.
+- State transitions.
+- Validator parameters, datums and redeemers.
+- Transaction inputs, outputs and minting constraints.
+- Financial and security invariants.
+- Adversarial cases.
+- Implementation and test traceability.
+
+Specifications must distinguish intended behavior
+from implemented and verified behavior.
+
+The gift-card reference will be removed when the
+generated example has been replaced.
+
+## Verification
+
+Human-readable specifications belong in this
+directory.
+
+Machine-checked formal models belong in a separate
+formal-methods component when introduced.
+
+Tests must establish traceability to the relevant
+financial or security properties.

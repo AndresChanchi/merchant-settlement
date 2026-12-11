@@ -146,3 +146,13 @@ reference code, not original protocol functionality.
 ## Contributors
 
 - Andres Chanchi
+
+## Protocol specifications
+
+- [Financial domain](spec/domain.md)
+- [Trust model](spec/trust-model.md)
+- [Specification index](spec/README.md)
+
+These documents define the intended protocol behavior.
+Implemented guarantees are tracked through the
+corresponding tests and deployment evidence.

@@ -94,3 +94,73 @@ test deployment_mismatch_rejected() {
     signature,
   )
 }
+
+test unauthorized_signer_rejected() {
+  // Valid secp256k1 public key, but not the authorized oracle.
+  let wrong_key = #"0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
+
+  !valid_update(
+    sample(),
+    deployment,
+    observed - 1,
+    observed,
+    observed + 1000,
+    wrong_key,
+    signature,
+  )
+}
+
+test malformed_signature_rejected() {
+  !valid_update(
+    sample(),
+    deployment,
+    observed - 1,
+    observed,
+    observed + 1000,
+    oracle_key,
+    #"00",
+  )
+}
+
+test malformed_oracle_key_rejected() {
+  !valid_update(
+    sample(),
+    deployment,
+    observed - 1,
+    observed,
+    observed + 1000,
+    #"00",
+    signature,
+  )
+}
+
+test empty_key_registry_rejected() {
+  encode(Snapshot { ..sample(), keys: [] }) == None
+}
+
+test unordered_keys_rejected() {
+  let earlier_key = JwkCommitment {
+    ..key(),
+    kid_hash: #"0000000000000000000000000000000000000000000000000000000000000000",
+  }
+
+  encode(Snapshot { ..sample(), keys: [key(), earlier_key] }) == None
+}
+
+test malformed_key_commitment_rejected() {
+  let malformed = JwkCommitment { ..key(), kid_hash: #"01" }
+
+  encode(Snapshot { ..sample(), keys: [malformed] }) == None
+}
+
+test empty_validity_interval_rejected() {
+  !accepts(sample(), observed - 1, observed, observed)
+}
+
+test excessive_snapshot_lifetime_rejected() {
+  encode(Snapshot { ..sample(), expires_at: observed + 3600001 }) == None
+}
+
+test maximum_snapshot_lifetime_accepted() {
+  encode(Snapshot { ..sample(), expires_at: observed + 3600000 }) != None
+}

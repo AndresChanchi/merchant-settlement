@@ -52,3 +52,5 @@ financial or security properties.
 ## Merchant implementation
 
 - [Root authorization](merchant-authorization.md)
+
+- [Merchant account anchor](merchant-account.md)

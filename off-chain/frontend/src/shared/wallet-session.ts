@@ -1,0 +1,12 @@
+import {BrowserWallet,deserializeAddress,type UTxO} from '@meshsdk/core';
+export type WalletSession={wallet:BrowserWallet;address:string;key:string;keys:Set<string>;utxos:UTxO[];collateral:UTxO[];reward:string};
+export function accountChanged(error:unknown):boolean{const e=error as {code?:number;info?:string;message?:string}|null;return e?.code===-4||/account.?change|account changed/i.test(typeof error==='string'?error:`${e?.info??''} ${e?.message??''}`);}
+export async function readWallet(preferred:readonly string[]=[],old?:WalletSession):Promise<WalletSession>{
+ const wallet=await BrowserWallet.enable('eternl');if(await wallet.getNetworkId()!==0)throw new Error('Enable Preprod testnet in Eternl');
+ // Calls are intentionally sequential: CIP-30 connectors may invalidate an account session.
+ const address=await wallet.getChangeAddress();const utxos=await wallet.getUtxos();const collateral=await wallet.getCollateral();const reward=(await wallet.getRewardAddresses())[0]??'';const used=await wallet.getUsedAddresses();const unused=await wallet.getUnusedAddresses();
+ const addresses=[address,...used,...unused,...utxos.map(u=>u.output.address)];const keys=new Set(addresses.map(a=>deserializeAddress(a).pubKeyHash).filter(Boolean));
+ if(old&&((old.reward&&reward!==old.reward)||!keys.has(old.key)))throw new Error('Wallet account changed; reconnect');
+ const key=old?.key??preferred.find(k=>keys.has(k))??deserializeAddress(address).pubKeyHash;if(!key||!keys.has(key))throw new Error('Missing payment key');
+ return {wallet,address,key,keys,utxos,collateral,reward};
+}

@@ -1,0 +1,143 @@
+import {readWallet,accountChanged,type WalletSession} from '../../shared/wallet-session';
+import {recoverWorkspace,verifySettings} from '../deployment/recovery';
+import {journal,current,save,type Entry,type Manifest} from '../deployment/journal';
+import {renderView,element,field,showView,reviewTransaction,status as uiStatus} from '../../app/view';
+import {note,safeError} from '../../shared/diagnostics';
+import {t} from '../../shared/i18n';
+import { BlockfrostProvider, BrowserWallet, TxBuilder, deserializeAddress, mint, output, guard, resolveNativeScriptHash, type BuiltTx, type UTxO } from '@meshsdk/core';
+import { MerchantProtocol, launchPaymentSettings, deriveScripts, type State, type Window } from '../../../../src/merchant/protocol.js';
+import { type Account, type Asset, type Intent, type Lot, assetUnit, invariant } from '../../../../src/merchant/abi.js';
+import { type SettingsRef } from '../../../../src/contract.js';
+import { chainTime, type SettingsDeployment } from '../../../../src/settings.js';
+
+let provider:BlockfrostProvider;
+let providerIdentity='';
+let session:WalletSession|undefined;
+function initProvider(){
+  const mode=(element('provider-mode') as HTMLSelectElement).value;
+  const key=field('provider-key');
+  const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+  let endpoint:string;
+  if(mode==='local'){invariant(local,'Local proxy is not available on static hosting');endpoint=new URL('/api/blockfrost/api/v0',location.origin).href;}
+  else if(mode==='public'){const configured=import.meta.env.VITE_PUBLIC_PREPROD_ENDPOINT?.trim();invariant(configured,'Public provider not configured');const u=new URL(configured);invariant(u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash,'Invalid public endpoint');endpoint=u.href;}
+  else if(mode==='demeter'){invariant(/^[A-Za-z0-9_-]+$/.test(key),'Enter a Demeter Preprod port key');endpoint=`https://${key}.cardano-preprod.blockfrost-m1.dmtr.host/api/v0`;}
+  else {invariant(/^preprod[A-Za-z0-9]+$/.test(key),'Enter a Blockfrost Preprod project ID');endpoint=key;}
+  if(providerIdentity!==endpoint){provider=new BlockfrostProvider(endpoint);providerIdentity=endpoint;}
+}
+const network='preprod' as const;
+let wallet:BrowserWallet|undefined;
+let connectedKey='';
+let connectedAddress='';
+let busy=false;
+const status=(s:string)=>{uiStatus(s.replace(/\b[0-9a-f]{64}\b/g,h=>h.slice(0,12)+'…'+h.slice(-6)));note('info',s);};
+const display=(v:unknown)=>JSON.stringify(v,(_,x)=>typeof x==='bigint'?x.toString():x,2);
+const sleep=(ms:number)=>new Promise<void>(r=>setTimeout(r,ms));
+let observedTime:number|undefined;
+function render(){const c=current().customerAddress;renderView({connected:!!wallet,key:connectedKey,busy,chainTime:observedTime,address:connectedAddress,balance:session?.utxos.reduce((n,u)=>n+qty(u,'lovelace'),0n),customerKey:c?deserializeAddress(c).pubKeyHash:undefined});}
+function clearWallet(){session=undefined;wallet=undefined;connectedAddress='';connectedKey='';element('wallet').textContent='';}
+function adopt(s:WalletSession){session=s;wallet=s.wallet;connectedKey=s.key;connectedAddress=s.address;element('wallet').textContent=display({address:s.address,paymentKeyHash:s.key,tAdaLovelace:s.utxos.reduce((n,u)=>n+qty(u,'lovelace'),0n),utxos:s.utxos.length,collateral:s.collateral.length});}
+function preferredKeys(){const m=current();return [m.merchantKey,m.customerAddress?deserializeAddress(m.customerAddress).pubKeyHash:undefined].filter((k):k is string=>!!k);}
+async function preprod(){
+  const genesis=await provider.get('genesis');
+  invariant(Number(genesis?.network_magic)===1,'Provider must expose Preprod genesis (network magic 1)');
+}
+async function verifyWalletNetwork(fresh:WalletSession){const sample=fresh.utxos[0];invariant(sample,'Wallet has no UTxOs');const xs=await provider.fetchAddressUTxOs(sample.output.address);invariant(xs.some(x=>x.input.txHash===sample.input.txHash&&x.input.outputIndex===sample.input.outputIndex),'No matching wallet UTxO on Preprod');}
+async function connected(){
+  invariant(session,'Connect Eternl first');initProvider();await preprod();
+  note('info','Refreshing authorized wallet session');
+  const fresh=await readWallet(preferredKeys(),session);
+  await verifyWalletNetwork(fresh);
+  adopt(fresh);observedTime=await chainTime(provider);
+  note('info',`Wallet session verified: ${connectedKey}`);
+  return fresh.wallet;
+}
+function onlyMerchant(){invariant(connectedKey===current().merchantKey,'Connect the merchant wallet');}
+function protocol(w:BrowserWallet){const settings=current().settings;invariant(settings,'Launch Settings first');return new MerchantProtocol({provider,network,wallet:w,settings});}
+const qty=(u:UTxO,unit:string)=>BigInt(u.output.amount.find(x=>x.unit===unit)?.quantity??'0');
+async function seed(w:BrowserWallet){
+  const collateral=await w.getCollateral();
+  const reserved=new Set(collateral.map(x=>`${x.input.txHash}#${x.input.outputIndex}`));
+  const utxos=await w.getUtxos();
+  const u=utxos.find(x=>x.output.amount.length===1&&qty(x,'lovelace')>=10_000_000n&&!reserved.has(`${x.input.txHash}#${x.input.outputIndex}`));
+  invariant(u,'Need a non-collateral ADA-only UTxO of at least 10 tADA');return u;
+}
+async function exact(address:string,unit:string,quantity:bigint,txId?:string){
+  const xs=(await provider.fetchAddressUTxOs(address,unit)).filter(x=>qty(x,unit)===quantity&&(!txId||x.input.txHash===txId));
+  invariant(xs.length===1,'Expected one live matching UTxO; refresh after indexer catches up');return xs[0]!;
+}
+async function anchor(p:MerchantProtocol):Promise<State<Account>>{const datum=current().account;invariant(datum,'No merchant account');return {datum,utxo:await exact(p.scripts.merchantAddress,p.scripts.merchantPolicy+datum.marker,1n)};}
+async function settingsUtxo(){const s=current().settings;invariant(s,'No settings');return exact(s.address,s.policyId+s.tokenName,1n);}
+async function intent(p:MerchantProtocol):Promise<State<Intent>>{const datum=current().intent;invariant(datum,'No payment intent');return {datum,utxo:await exact(p.scripts.paymentAddress,p.scripts.paymentPolicy+datum.terms.marker,1n)};}
+async function before(expiry:bigint):Promise<Window>{const now=await chainTime(provider);const until=Math.min(now+180000,Number(expiry));invariant(until>now+60000,'Too close to expiry for public testnet');return {from:Math.max(0,now-2000),until};}
+async function after(expiry:bigint):Promise<Window>{const now=await chainTime(provider);invariant(BigInt(now)>=expiry,'Expiry not reached on chain');return {from:Number(expiry),until:now+180000};}
+async function reconcile(){
+  initProvider();await preprod();
+  const pending=journal.pending;invariant(pending,'No pending transaction');
+  status(`${t('reconciling')} ${pending.txId}`);
+  for(let i=0;i<8;i++){
+    try{
+      const details=await provider.get('txs/'+pending.txId);
+      if(details?.valid_contract===false){note('error','Ledger reports invalid contract execution; pending retained.');throw new Error('Ledger reports invalid contract execution');}
+      const utxos=await provider.fetchUTxOs(pending.txId);
+      if(details?.hash===pending.txId && utxos.length>0){save({confirmed:pending.next});status(`${t('included')}: ${pending.txId}`);render();return;}
+    }catch(e){note('warning',`Indexer attempt ${i+1}: ${safeError(e)}`);if(safeError(e).includes('invalid contract execution'))throw e;}
+    if(i<7)await sleep(4000);
+  }
+  status(t('unknown'));
+}
+async function send(b:BuiltTx,action:string,changes:Partial<Manifest>){
+  invariant(!journal.pending,'Reconcile pending transaction first');
+  const entry:Entry={action,txId:b.txHash,feeLovelace:String(b.fee),unsignedBytes:b.tx.length/2};
+  const summary=display({action,txId:b.txHash,feeLovelace:entry.feeLovelace,outputs:b.outputs,collateral:b.collateral});
+  note('info',`Built ${action}: ${b.txHash}; fee ${b.fee} lovelace; unsigned bytes ${entry.unsignedBytes}`);
+  if(!await reviewTransaction(summary)){status(t('reviewCancelled'));return;}
+  status(t('signing'));await b.sign({partial:false});
+  const next:Manifest={...current(),...changes,history:[...current().history,entry]};
+  save({confirmed:current(),pending:{next,txId:b.txHash}});render();
+  status(`${t('submitting')} ${b.txHash}`);
+  await b.submit();await reconcile();if(!journal.pending){if(action==='merchant')showView('checkout');if(action==='settle')showView('treasury');try{observedTime=await chainTime(provider);}catch(e){note('warning',safeError(e));}}
+}
+const actions:Record<string,()=>Promise<void>|void>={};
+function run(id:string,f:()=>Promise<void>|void){actions[id]=f;}
+export async function dispatch(id:string){
+  if(busy||!actions[id])return;if(journal.pending&&!['connect','disconnect','reconcile','export','check-chain'].includes(id)){note('warning',t('pendingNext'));return;}busy=true;render();uiStatus(`${t('busy')} ${id}`);note('info',`Action: ${id}`);
+  try{await actions[id]();}catch(e){const message=safeError(e);note('error',message);if(accountChanged(e)){clearWallet();uiStatus(t('accountChanged'),true);}else uiStatus(`${t('rejected')} ${message}`,true);}finally{busy=false;render();}
+}
+run('connect',async()=>{
+  clearWallet();initProvider();await preprod();note('info','Opening Eternl session');
+  const fresh=await readWallet(preferredKeys());await verifyWalletNetwork(fresh);
+  if(current().settings)await verifySettings(provider,current().settings!);
+  observedTime=await chainTime(provider);adopt(fresh);note('info',`Wallet connected: ${connectedKey}; ${fresh.collateral.length} collateral UTxOs`);
+  element('statusbar').hidden=!journal.pending;
+  if(location.hash==='#overview')showView('setup');
+});
+run('disconnect',()=>{clearWallet();element('statusbar').hidden=!journal.pending;note('info','Wallet session disconnected locally');});
+const recoveryRef=():SettingsRef=>({policyId:field('recover-policy'),address:field('recover-address'),tokenName:'73657474696e6773'});
+run('use-deployment',async()=>{await connected();invariant(!current().settings,'Existing workspace');const settings=recoveryRef();await verifySettings(provider,settings);save({confirmed:{...current(),settings,merchantKey:connectedKey}});status(t('included'));});
+run('recover',async()=>{initProvider();await preprod();invariant(!journal.pending,'Reconcile pending transaction first');invariant(!current().account&&!current().lot&&!current().intent,'Existing workspace: refusing to replace an active account; use a new browser profile for a different account');const recovered=await recoverWorkspace(provider,recoveryRef(),field('recover-merchant'),field('recover-payment'));observedTime=await chainTime(provider);save({confirmed:recovered});clearWallet();status(t('included'));showView(recovered.lot?'treasury':recovered.intent?'checkout':'setup');});
+run('settings',async()=>{const w=await connected();invariant(!current().settings,'Settings already recorded');const s=await launchPaymentSettings({provider,network,wallet:w,fee:{paused:false,rate:100n,key:connectedKey}});invariant(s.deployment.authKeyHash===connectedKey,'Settings requires the active change credential; reconnect with the merchant single-address account');await send(s.built,'settings',{settings:s.ref,settingsDeployment:s.deployment,merchantKey:connectedKey});});
+run('mint',async()=>{const w=await connected();onlyMerchant();invariant(!current().asset,'Asset already recorded');const address=field('customer');invariant(address.startsWith('addr_test1')&&deserializeAddress(address).pubKeyHash,'Customer testnet payment address required');const native={type:'sig' as const,keyHash:connectedKey};const asset={policy:resolveNativeScriptHash(native),name:'4d532d54455354'};note('info','Building native asset mint');const b=await new TxBuilder({network,provider}).build([mint.native({script:native,assets:{[asset.name]:40000n}}),guard.pubKey({keyHash:connectedKey}),output({address,value:{lovelace:5_000_000n,[assetUnit(asset)]:40000n}})],{payer:w});await send(b,'test-asset',{asset,customerAddress:address});});
+run('merchant',async()=>{const w=await connected();onlyMerchant();const p=protocol(w);const asset=current().asset;invariant(asset&&!current().account,'Need demo asset and no existing merchant');const c=await p.createAccount(await seed(w),asset,{members:[connectedKey],threshold:1},[connectedKey],5_000_000n);await send(c.built,'merchant',{account:c.datum});});
+run('issue',async()=>{const w=await connected();onlyMerchant();const p=protocol(w);const gross=field('gross'),mins=Number(field('minutes'));invariant(/^\d+$/.test(gross)&&Number.isSafeInteger(mins)&&mins>=5&&mins<=1440,'Use positive integer units and 5–1440 minutes');const expiresAt=BigInt(await chainTime(provider))+BigInt(mins)*60000n;const c=await p.issue(await seed(w),await anchor(p),await settingsUtxo(),{gross:BigInt(gross),expiresAt,reserveKey:connectedKey,reserveAda:6_000_000n},[connectedKey],await before(expiresAt));await send(c.built,'issue',{intent:c.datum,phase:'open'});});
+run('fund',async()=>{const w=await connected();invariant(connectedKey!==current().merchantKey,'Connect customer account');const recipient=current().customerAddress;if(recipient)invariant(deserializeAddress(recipient).pubKeyHash===connectedKey,'Connect the recorded customer payment key');const p=protocol(w);const i=await intent(p);const c=await p.fund(i,await settingsUtxo(),connectedKey,await before(i.datum.terms.expiresAt));await send(c.built,'fund',{intent:c.datum,phase:'funded'});});
+run('settle',async()=>{const w=await connected();invariant(!current().lot,'Withdraw recorded lot before another settlement in this demo console');const p=protocol(w);const i=await intent(p);const b=await p.settle(i,await anchor(p),await before(i.datum.terms.expiresAt));await send(b,'settle',{phase:'settled',lot:{marker:i.datum.terms.merchant,asset:i.datum.terms.asset},lotTx:b.txHash,lotAmount:i.datum.terms.gross-i.datum.terms.gross*i.datum.terms.feeBps/10000n});});
+run('refund',async()=>{const w=await connected();const p=protocol(w);const i=await intent(p);await send(await p.refund(i,await after(i.datum.terms.expiresAt)),'refund',{phase:'refunded'});});
+run('cancel',async()=>{const w=await connected();const p=protocol(w);const i=await intent(p);await send(await p.cancel(i,await after(i.datum.terms.expiresAt)),'cancel',{phase:'cancelled'});});
+run('withdraw',async()=>{const w=await connected();onlyMerchant();const p=protocol(w);const a=await anchor(p);const {lot,lotTx}=current();invariant(lot&&lotTx,'No recorded treasury lot');const xs=(await provider.fetchAddressUTxOs(p.scripts.treasuryAddress,assetUnit(lot.asset))).filter(x=>x.input.txHash===lotTx);invariant(xs.length===1,'Expected one unspent settlement lot');await send(await p.withdraw(a,[{datum:lot,utxo:xs[0]!}],[connectedKey],connectedKey),'withdraw',{lot:undefined,lotTx:undefined,lotAmount:undefined});});
+// One operator-approved transaction funds all three isolated demo actors.
+run('fund-demo-actors',async()=>{
+  invariant(location.hostname==='127.0.0.1','Local operator only');
+  const w=await connected();
+  const res=await fetch('/api/role-demo/status',{cache:'no-store'});invariant(res.ok,'Start the local demo runner');
+  const plan=await res.json() as {network:string;ready:boolean;working:boolean;pending:string|null;addresses:Record<string,string>;funding:{role:string;address:string;ada:number}[]};
+  invariant(plan.network==='preprod'&&!plan.ready&&!plan.working&&!plan.pending,'Demo already funded or in progress');
+  const roles=['merchant','customer','relayer'];invariant(Object.keys(plan.addresses).length===3&&new Set(Object.values(plan.addresses)).size===3&&plan.funding.length===9,'Invalid funding plan');
+  for(const role of roles){const address=plan.addresses[role];invariant(address?.startsWith('addr_test1')&&!!deserializeAddress(address).pubKeyHash&&address!==connectedAddress,'Invalid demo actor address');const outputs=plan.funding.filter(x=>x.role===role);const expected=role==='merchant'?'30,15,5':'10,5,5';invariant(outputs.map(x=>x.ada).join(',')===expected&&outputs.every(x=>x.address===address),'Unexpected demo funding amount');
+    const check=await fetch('/api/blockfrost/api/v0/addresses/'+encodeURIComponent(address)+'/utxos',{cache:'no-store'});if(check.status!==404){invariant(check.ok,'Could not verify empty demo address');const existing=await check.json();invariant(Array.isArray(existing)&&existing.length===0,'Actor already has funds; do not repeat');}}
+  const b=await new TxBuilder({network,provider}).build(plan.funding.map(x=>output({address:x.address,value:{lovelace:BigInt(x.ada)*1000000n}})),{payer:w});
+  await send(b,'demo-actor-funding',{});
+});
+run('reconcile',reconcile);
+run('check-chain',async()=>{initProvider();await preprod();observedTime=await chainTime(provider);status(`Chain time: ${new Date(observedTime).toISOString()}`);});
+run('export',()=>{const m=current();let scripts:unknown=null;if(m.settings){const s=deriveScripts(new TxBuilder({network}),m.settings);scripts={merchantPolicy:s.merchantPolicy,merchantAddress:s.merchantAddress,treasuryHash:s.treasuryHash,treasuryAddress:s.treasuryAddress,paymentPolicy:s.paymentPolicy,paymentAddress:s.paymentAddress};}const data=display({manifest:m,scripts,pending:journal.pending?.txId});const url=URL.createObjectURL(new Blob([data+'\n'],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='merchant-preprod.json';a.click();URL.revokeObjectURL(url);});
+render();

@@ -34,3 +34,8 @@ Thumbs.db
 /devnet/.yaci-devnet.log
 /devnet/logs/
 /devnet/yaci-cli.history
+
+off-chain/.role-demo*.local*
+off-chain/frontend/.env*
+!off-chain/frontend/.env.example
+off-chain/frontend/dist/

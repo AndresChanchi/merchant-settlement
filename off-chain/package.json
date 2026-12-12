@@ -1,7 +1,7 @@
 {
   "name": "merchant-settlement-off-chain",
   "version": "0.0.0",
-  "description": "Off-chain GiftCard + contracts-library Settings bindings for merchant-settlement \u2014 importable as a library",
+  "description": "Off-chain GiftCard + contracts-library Settings bindings for merchant-settlement — importable as a library",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -31,7 +31,7 @@
     "prestart": "bun run bundle-blueprint",
     "start": "tsx src/cli.ts",
     "pretest": "bun run bundle-blueprint",
-    "test": "vitest run"
+    "test": "vitest run --exclude 'scripts/role-demo/**'"
   },
   "dependencies": {
     "@contracts-library/meshjs": "0.2.0",
@@ -42,6 +42,8 @@
     "@types/node": "^22.0.0",
     "tsx": "^4.0.0",
     "typescript": "^5.0.0",
+    "vite": "6.4.1",
+    "vite-plugin-node-polyfills": "0.24.0",
     "vitest": "^2.0.0"
   },
   "packageManager": "bun@1.4.5"

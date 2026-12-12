@@ -43,7 +43,7 @@ build: build-on-chain build-off-chain
 test-oracle:
     @node --test tools/openid-oracle/action.test.mjs
 
-test: build-on-chain test-on-chain test-off-chain test-oracle test-integration
+test: build-on-chain test-on-chain test-off-chain test-oracle test-roles test-integration
     @echo '{{BOLD + BLACK + BG_GREEN}}  ✓  All tests passed  {{NORMAL}}'
 
 clean:
@@ -60,3 +60,12 @@ test-mutations:
 # Optional Lean model verification (not a ledger integration substitute).
 test-formal:
     @just -f formal-methods/Justfile test
+
+build-frontend: build
+    cd off-chain && bun x tsc -p frontend && bun x vite build frontend --config frontend/vite.config.ts
+
+frontend: build-frontend
+    cd off-chain && bun x vite preview frontend --config frontend/vite.config.ts
+
+test-roles:
+    node --test off-chain/scripts/role-demo/*.test.mjs

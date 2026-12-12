@@ -179,3 +179,13 @@ not claims of deployed functionality.
 
 See [engineering handoff](docs/engineering/README.md) for the verified
 checkpoint, reproduction commands and next implementation steps.
+
+## Preprod application
+
+Run `mise exec -- just frontend` from the repository root. Open
+http://127.0.0.1:5173 in a clean browser profile. Use a Preprod CIP-30 wallet
+with separate ADA collateral, and test funds only. In Developers select an
+external Preprod provider. See [environment template](off-chain/frontend/.env.example)
+and [local actors](off-chain/scripts/role-demo/README.md). The wallet flow
+and the three managed actors use separate journals. Reconcile uncertain
+transactions before continuing. Never enter wallet words in this application.

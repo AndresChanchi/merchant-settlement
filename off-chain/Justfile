@@ -22,7 +22,7 @@ build: _install
 # The local Yaci faucet is shared mutable infrastructure.
 # Do not run integration test files concurrently.
 test: _install
-    @if [ -n "${CARDANO_INIT_REQUIRE_DEVNET:-}" ] || [ -n "${INDEXER_URL:-}" ]; then bun run test --no-file-parallelism; else bun run test; fi
+    @bun run test --no-file-parallelism
 
 # Status: the loaded blueprint, env readiness and the current Settings value.
 dev: _install

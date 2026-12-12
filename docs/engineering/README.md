@@ -206,3 +206,13 @@ Do not claim RED was observed for the original accounting phase; it was not.
 Do not claim mainnet readiness before independent review and operational gates.
 Update this handoff with current SHA, commands, evidence and next step at each
 meaningful checkpoint. Avoid replacing historical evidence with fabricated logs.
+
+## Preprod release candidate
+
+Start with [acceptance and roadmap](../ROADMAP.md). The public reference
+records are pinned in `off-chain/src/merchant/receipt.json`. Rebuild the
+blueprint before verifying. The checkout, wallet, managed actors and
+historical replay have distinct trust boundaries. Local private configuration
+and actor journals are intentionally absent from a fresh checkout. A green
+unit suite is insufficient for release. Keep the identity registry on a
+separate branch until its own public deployment evidence exists.

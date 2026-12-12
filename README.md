@@ -227,3 +227,5 @@ Run `mise exec -- just verify-preprod` for a fresh read. The four checkout opera
 3. Refresh the invoice on the first device. Settle before expiry or refund
    a funded payment after expiry. Withdraw the lot using the merchant key.
    Key rotation and multiple concurrent lots require the protocol API.
+
+[Business pitch](docs/pitch.pdf) · [Acceptance and roadmap](docs/ROADMAP.md)

@@ -182,8 +182,10 @@ checkpoint, reproduction commands and next implementation steps.
 
 ## Preprod application
 
+Select Collect a payment to manage invoices or Pay an invoice to inspect a store link. Test receipts and practice live in the judge tools. A relayer submits transactions. The treasury holds proceeds under script rules. Read [account modes and Google consent](off-chain/frontend/ACCESS.md) before funding an account. The [community reserve](spec/community.md) is experimental. Grant links need an executor and a funded pool. This checkpoint has no verified pool deployment.
+
 Run `mise exec -- just frontend` from the repository root. Open
-http://127.0.0.1:5173 in a clean browser profile. Use a Preprod CIP-30 wallet
+http://localhost:5173 in a clean browser profile. Use a Preprod CIP-30 wallet
 with separate ADA collateral, and test funds only. In Developers select an
 external Preprod provider. See [environment template](off-chain/frontend/.env.example)
 and [local actors](off-chain/scripts/role-demo/README.md). The wallet flow

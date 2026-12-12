@@ -31,6 +31,8 @@ with sync_playwright() as p:
     auth.update({k:v[0] for k,v in parse_qs(u.query).items()})
     assert auth['redirect_uri']==origin+'/auth/callback.html'
     dest=auth['redirect_uri']+'?'+urlencode(dict(state=auth['state'],code='fixture'))
+    if auth['response_type']=='id_token':
+     dest=auth['redirect_uri']+'#'+urlencode(dict(state=auth['state'],id_token=token(auth['client_id'],auth['nonce'])))
     return r.fulfill(content_type='text/html',body='<script>location.replace('+json.dumps(dest)+')</script>')
    if u.hostname=='oauth2.googleapis.com':
     fields=parse_qs(r.request.post_data)
@@ -75,19 +77,39 @@ with sync_playwright() as p:
   assert not page.inner_text('#login-info')
   page.evaluate('window.open=window.originalOpen')
   page.click('.google-entry')
+  page.wait_for_selector('#access-address:visible')
+  device=page.inner_text('#access-address')
+  assert auth['scope']=='openid email profile' and device.startswith('addr_test1v')
+  page.reload()
+  page.click('#account-access')
+  page.click('.google-entry')
+  page.wait_for_selector('#access-address:visible')
+  assert device==page.inner_text('#access-address')
+  page.reload()
+  page.click('#account-access')
+  if os.environ.get('PUBLIC_BROWSER_TEST'):
+   assert auth['response_type']=='id_token' and not page.is_visible('#drive-entry') and not errors
+   print('PASS public ID token',width)
+   context.close()
+   continue
+  page.click('#drive-entry')
   try:page.wait_for_selector('#access-address:visible')
   except Exception:
    print(errors,page.locator('#login-info').inner_text())
    raise
   address=page.inner_text('#access-address')
   assert address.startswith('addr_test1v')
+  assert device!=address and 'drive.appdata' in auth['scope']
   if width==360:first=address
   else:assert first==address
   expect(page.locator('#balance')).to_contain_text('Sin fondos',timeout=12000)
   page.click('#top-up')
-  page.click('#by-gift')
-  page.click('#generate-code')
-  assert len(page.input_value('#new-code'))==43
+  assert page.is_visible('#pool-fund') and not page.is_visible('#pool-request')
+  assert not page.locator('#by-code').count()
+  page.keyboard.press('Escape')
+  page.click('#buy')
+  page.wait_for_selector('#bill-url')
+  assert not page.is_visible('nav [data-view=treasury]')
   assert not errors,errors
   print('PASS',width,'login cancellation, practice, Google PKCE, recovery and funding')
   context.close()

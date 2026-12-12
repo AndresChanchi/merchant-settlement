@@ -6,6 +6,17 @@ Git history. The repository, not an earlier conversation or this checkpoint,
 is authoritative. This page records the last observed checkpoint; verify HEAD
 and working-tree status before changing anything.
 
+## 2026-12-12 · Community fund and checkout
+
+Read [account modes](../../off-chain/frontend/ACCESS.md) and [reserve rules](../../spec/community.md) first. This checkpoint supersedes earlier instructions for prepaid codes, mandatory passkeys and local operator funding. Legacy test helpers remain for regression tests. The live checkout uses the existing Merchant Settlement builders. Practice and historical receipts are separate judge tools. Sellers set up invoices and withdraw proceeds. Buyers inspect payment references and fund invoices. Relaying is a permissionless transaction function. The treasury is contract state.
+
+- Start with git status, git log and the signed HEAD tree. Avoid overwriting unrelated work. The external merchant_pool.py tool applies two signed conventional commits on main and never pushes. The external tool is optional for a checkout that already contains these changes.
+- Run just build and just test from the root for full verification with Yaci. For browser regressions build with fixture credentials defined by scripts/role-demo/browser.py and run browser-test through the tool. The Google, Drive and ledger responses in this test are fixtures.
+- The independent lab command uses temporary files, locked npm packages and two bundled Aiken source archives. The proof fixture authenticates knowledge of a secret and binds a signer and deadline. It does not prove Google JWT validity, issuer, audience or membership in an authenticated JWK snapshot. Two session witnesses spend at one Plutus address in an emulator. Google UI keys still control enterprise addresses.
+- On Preprod use a funded wallet with collateral. Open Support the test fund, create the reserve, inspect outputs, sign and confirm inclusion. Copy the fund link. Use VITE_COMMUNITY_POOL with its pool query value to pin the seed at build time. Without a pin, URL selection precedes local selection. Treat links as untrusted. The user can copy a grant request under Get test funds. A funded executor opens the link and reviews it under the fund menu. Verify recipient, reserve and fee before signing. An empty user does not pay. Links pointing to localhost require another browser with the same local site available.
+- No deployment, live OAuth success, real pool receipts or new Yaci run is implied by unit tests. Next verify the release tree on Yaci and a minimal Preprod pool, measure execution costs at the quota boundary, and verify real browser login from an unlisted account. Before public release address OAuth exposure, concurrency, relay discovery, identity abuse and ledger CORS. Preserve prior Google Drive accounts. Never derive spend keys from public subjects or emails.
+- Future work includes a JWT proof bound to the pinned JWK deployment, nonce, audience, session and spending scope. Keep Irys publication and optional ROFL hosting separate from the core. No provider or always-on signer is required to validate historical receipts.
+
 ## Resume procedure
 
 Repository: https://github.com/AndresChanchi/merchant-settlement

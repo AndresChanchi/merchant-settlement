@@ -4,17 +4,23 @@ const scope='https://www.googleapis.com/auth/drive.appdata';
 const drive='https://www.googleapis.com/drive/v3/files';
 const name='merchant-preprod-v1.json';
 
-export async function authorize(client,redirect){
+export async function authorize(client,redirect,backup=false,direct=false){
+ requireIt(!direct||!backup,'Drive requires a code exchange');
  const flow=await challenge(client,redirect);
  const verifier=encode(random(48));
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
  const params=new URLSearchParams({
   client_id:client,redirect_uri:redirect,response_type:'code',
-  scope:'openid '+scope,nonce:flow.nonce,state:flow.state,
+  scope:backup?'openid email profile '+scope:'openid email profile',nonce:flow.nonce,state:flow.state,
   code_challenge_method:'S256',code_challenge:encode(new Uint8Array(digest)),
   prompt:'select_account'
  });
- return {flow,verifier,url:'https://accounts.google.com/o/oauth2/v2/auth?'+params};
+ if(direct){
+  params.set('response_type','id_token');
+  params.delete('code_challenge_method');
+  params.delete('code_challenge');
+ }
+ return {flow,verifier,backup,direct,url:'https://accounts.google.com/o/oauth2/v2/auth?'+params};
 }
 
 async function request(url,options){
@@ -56,11 +62,16 @@ export async function recover(token,id,api=request){
 
 export async function exchange(auth,reply,secret){
  const {flow,verifier}=auth;
- requireIt(reply?.state===flow.state&&typeof reply.code==='string'&&reply.code.length>0);
+ if(auth.direct){
+  requireIt(!auth.backup&&reply?.state===flow.state&&!reply.code&&typeof reply.idToken==='string');
+  return authenticate(reply.idToken,flow,flow.client,flow.redirect);
+ }
+ requireIt(!reply?.idToken&&reply?.state===flow.state&&typeof reply.code==='string'&&reply.code.length>0);
  const body=new URLSearchParams({client_id:flow.client,client_secret:secret,
   grant_type:'authorization_code',code:reply.code,code_verifier:verifier,redirect_uri:flow.redirect});
  const tokens=await request('https://oauth2.googleapis.com/token',{method:'POST',body});
  const login=await authenticate(tokens.id_token,flow,flow.client,flow.redirect);
+ if(!auth.backup)return login;
  requireIt(tokens.access_token&&tokens.scope.split(' ').includes(scope),'Drive permission');
  return {...login,secret:await recover(tokens.access_token,login.id)};
 }

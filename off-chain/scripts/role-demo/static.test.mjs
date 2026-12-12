@@ -32,3 +32,20 @@ test('a funded voucher signs a zero-balance recipient claim, with separate colla
  await assert.rejects(claim(bank,[u,u],dest.address,builder));
  await assert.rejects(claim(bank,[u],'addr1',builder));
 });
+test('basic Google sign-in requests only identity, Drive requires explicit selection',async()=>{
+ const args=['123.apps.googleusercontent.com','http://localhost:5173/auth/callback.html'];
+ assert.equal(new URL((await authorize(...args)).url).searchParams.get('scope'),'openid email profile');
+ assert.equal(new URL((await authorize(...args,true)).url).searchParams.get('scope'),'openid email profile https://www.googleapis.com/auth/drive.appdata');
+});
+
+test('public build requests an ID token without an access token or a Drive scope',async()=>{
+ const args=['123.apps.googleusercontent.com','http://localhost:5173/auth/callback.html'];
+ const auth=await authorize(...args,false,true);
+ const q=new URL(auth.url).searchParams;
+ assert.equal(q.get('response_type'),'id_token');
+ assert.equal(q.get('scope'),'openid email profile');
+ assert.equal(q.get('nonce'),auth.flow.nonce);
+ assert(!q.has('code_challenge'));
+ await assert.rejects(authorize(...args,true,true));
+ await assert.rejects(exchange(auth,{state:'bad',idToken:'invalid'},''));
+});

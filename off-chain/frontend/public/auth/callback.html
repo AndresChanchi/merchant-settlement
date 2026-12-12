@@ -1,10 +1,10 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Merchant · Google</title></head>
 <body>Merchant Settlement · Google
 <script>
-const params = new URLSearchParams(location.search);
+const params = new URLSearchParams(location.search || location.hash.slice(1));
 history.replaceState(null, '', location.pathname);
 if (window.opener) {
-  window.opener.postMessage({state:params.get('state'), code:params.get('code')},location.origin);
+  window.opener.postMessage({state:params.get('state'), code:params.get('code'),idToken:params.get('id_token'),error:params.get('error')},location.origin);
   window.close();
 }
 </script></body></html>

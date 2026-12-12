@@ -182,63 +182,36 @@ run('check-chain',async()=>{initProvider();await preprod();observedTime=await ch
 run('export',()=>{const m=current();let scripts:unknown=null;if(m.settings){const s=deriveScripts(new TxBuilder({network}),m.settings);scripts={merchantPolicy:s.merchantPolicy,merchantAddress:s.merchantAddress,treasuryHash:s.treasuryHash,treasuryAddress:s.treasuryAddress,paymentPolicy:s.paymentPolicy,paymentAddress:s.paymentAddress};}const data=display({manifest:m,scripts,pending:journal.pending?.txId});const url=URL.createObjectURL(new Blob([data+'\n'],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='merchant-preprod.json';a.click();URL.revokeObjectURL(url);});
 render();
 
-import {voucher,claim} from '../access/voucher.mjs';
-const result=()=>element('fund-result');
-async function voucherTransfer(tx:BuiltTx,approve:(hash:string)=>void,label:string){
- const key='ms:voucher:'+tx.txHash;
- invariant(!localStorage.getItem(key),'Check the previous transaction');
- const summary=display({action:label,txId:tx.txHash,feeLovelace:String(tx.fee),outputs:tx.outputs});
- if(!await reviewTransaction(summary))return;
- approve(tx.txHash);
- await tx.sign({partial:false});
- localStorage.setItem(key,'pending');
- result().textContent=t('submittedVoucher')+' · '+tx.txHash;
- await tx.submit();
- for(let i=0;i<8;i++){
-  await sleep(4000);
+import {community} from '../../../../src/merchant/community.js';
+export async function poolTransaction(ref:string,user:{id:string,address:string},target?:string){
+ invariant(!busy&&!journal.pending,'Pending transaction');
+ busy=true;
+ try{
+  initProvider();await preprod();
+  const k=social();
+  const fresh=user.id==='google'&&k?await readSocial(k):await readWallet();
+  invariant(fresh.address===user.address,'Account changed');
+  await verifyWalletNetwork(fresh);
+  invariant(fresh.collateral.length,'Collateral required for funding or executing');
+  if(user.id==='google')principal=k;
+  const initial=ref?undefined:await seed(fresh.wallet);
+  if(initial)ref=initial.input.txHash+'.'+initial.input.outputIndex;
+  const tx=await community(provider,fresh.wallet,ref,initial,target);
+  invariant(BigInt(tx.fee)>0n&&BigInt(tx.fee)<=2000000n,'Fee limit');
+  const label=(initial?'23 tADA · 10 locked':target?'12 tADA → '+target:'13 tADA')+' · '+ref;
+  const key='ms:pool:'+tx.txHash;
+  invariant(!localStorage.getItem(key),'Check '+tx.txHash);
+  element('review-body').parentElement!.querySelector('h2')!.textContent=label;
   try{
-   const receipt=await provider.get('txs/'+tx.txHash);
-   if(receipt.hash===tx.txHash&&receipt.valid_contract===true){
-    localStorage.setItem(key,'confirmed');
-    result().textContent=t('confirmedVoucher')+' · '+tx.txHash;
-    status(t('confirmedVoucher'));
-    return;
-   }
-  }catch{continue}
- }
- status(t('unknown'));
+   if(!await reviewTransaction(display({action:label,txId:tx.txHash,feeLovelace:String(tx.fee),outputs:tx.outputs})))return;
+  }finally{element('review-dialog').querySelector('h2')!.textContent=t('review')}
+  fresh.wallet.approve?.(tx.txHash);
+  await tx.sign({partial:false});
+  localStorage.setItem(key,ref);
+  try{await tx.submit()}catch{throw Error('Check Preprod · '+tx.txHash+' · '+ref)}
+  return {ref,hash:tx.txHash};
+ }finally{busy=false;render()}
 }
-run('give-voucher',async()=>{
- const code=field('new-code');
- const bank=await voucher(code);
- const w=await connected();
- const marker='ms:gift:'+bank.address;
- invariant(!localStorage.getItem(marker),'Check the previous voucher');
- const tx=await new TxBuilder({network,provider}).build([
-  output({address:bank.address,value:{lovelace:14000000n}})
- ],{payer:w});
- invariant(BigInt(tx.fee)>0n&&BigInt(tx.fee)<=500000n,'Fee limit');
- await voucherTransfer(tx,hash=>{
-  localStorage.setItem(marker,hash);
-  w.approve?.(hash);
- },t('grant'));
-});
-run('redeem-voucher',async()=>{
- const bank=await voucher(field('voucher-code'));
- const choice=field('recipient');
- let recipient=social()?.address;
- if(choice!=='google'){
-  const external=await BrowserWallet.enable(choice);
-  invariant(await external.getNetworkId()===0,'Select Preprod');
-  recipient=await external.getChangeAddress();
- }
- invariant(recipient,t('goGoogle'));
- initProvider();
- await preprod();
- const coins=await provider.fetchAddressUTxOs(bank.address);
- const {tx,wallet:gift}=await claim(bank,coins,recipient,new TxBuilder({network,provider}));
- await voucherTransfer(tx,hash=>gift.approve(hash),t('claim'));
-});
 
 export async function balanceFor(id:string,address:string):Promise<bigint>{
  if(id!=='google'){

@@ -25,7 +25,7 @@ export function welcome(){
  el('try-now').onclick=()=>choose('practice');
  el('proof-link').onclick=()=>choose('history');
  roles.querySelectorAll('button[data-demo-role]').forEach(b=>b.addEventListener('click',()=>roles.close(),true));
- const field=surface('field'),art=surface('knot');
+ const field=surface('field');
  let mouseX=-500,mouseY=-500,dx=0,dy=0,last=0;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
  addEventListener('pointermove',e=>{mouseX=e.clientX;mouseY=e.clientY});
@@ -50,49 +50,8 @@ export function welcome(){
    bg.arc(x+offset,y-shift+offset,.86+strength*1.4,0,tau);
    bg.fill();
   }
-  if(document.body.dataset.view!=='overview'||!art.canvas.clientWidth)return;
-  const w=art.canvas.clientWidth,h=art.canvas.clientHeight,c=art.ctx;
-  c.clearRect(0,0,w,h);
-  dx+=((mouseX<0?0:mouseX/innerWidth-.5)-dx)*.09;
-  dy+=((mouseY<0?0:mouseY/innerHeight-.5)-dy)*.09;
-  c.save();
-  c.translate(w/2,h/2);
-  c.rotate(-.42+Math.sin(t*.35)*.1+(reduce.matches?0:dx*.23));
-  const scale=Math.min(w,h)*.305;
-  const lines=[];
-  for(let i=0;i<196;i++){
-   const u=i*tau/196,phase=3*u+t*.47;
-   const lift=Math.sin(phase);
-   const r=scale*(1+.14*Math.cos(phase));
-   const a=u+.21*Math.cos(phase);
-   const width=scale*(.17+.10*Math.sin(phase+.5));
-   lines.push({u,r,lift,a,width});
-  }
-  for(const {u,r,lift,a,width} of lines.sort((x,y)=>x.lift-y.lift)){
-   const x=r*Math.cos(u),y=r*Math.sin(u);
-   c.beginPath();
-   c.ellipse(x,y,width,width*(.54+.29*lift),a+(reduce.matches?0:dy*.55),0,tau);
-   const mix=(Math.cos(u-t*.38)+1)/2;
-   c.strokeStyle='hsl('+(250+mix*115)+',94%,'+((light?48:69)+lift*9)+'%)';
-   c.globalAlpha=.48+lift*.24;
-   c.lineWidth=1.15;
-   c.stroke();
-  }
-  c.globalAlpha=1;
-  c.fillStyle=light?'#f64a18':'#ffcd6c';
-  const a=t*.8;
-  const r=scale*(1+.14*Math.cos(3*a+t*.47));
-  c.beginPath();c.arc(r*Math.cos(a),r*Math.sin(a),6,0,tau);c.fill();
-  c.restore();
-  const lang=document.documentElement.lang==='es';
-  const idx=Math.floor(t/4)%3;
-  const labels=lang?[['Factura','El comercio cobra'],['Pago','El cliente acepta'],['Liquidación','El comercio recibe']]:
-   [['Invoice','Merchant requests'],['Payment','Customer approves'],['Settlement','Merchant receives']];
-  const [name,description]=labels[idx];
-  if(el('phase-name').textContent!==name){
-   el('phase-name').textContent=name;
-   el('phase-copy').textContent=description;
-  }
+  const phase=Math.floor(t/3)%3;
+  if(el('timeline').dataset.phase!==String(phase))el('timeline').dataset.phase=String(phase);
  }
  requestAnimationFrame(draw);
 }

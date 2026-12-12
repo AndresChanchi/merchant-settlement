@@ -1,3 +1,4 @@
+import {readRequest} from '../../../../src/merchant/request.js';
 import {balanceLabel,providers} from './account.mjs';
 import {authorize,exchange} from './google.mjs';
 import {element as el,showView} from '../../app/view';
@@ -26,16 +27,30 @@ function start(){
  const button=document.createElement('button');
  button.type='button';
  button.textContent='Google';
+ const drive=document.createElement('button');drive.type='button';drive.id='drive-entry';drive.textContent='Google + Drive';
  button.className='google-entry';
- slot.replaceChildren(button);
- button.onclick=async()=>{
-  if(!client||!secret){status(copy('Configura Google y recompila.','Configure Google and rebuild.'));return}
+ slot.replaceChildren(button,drive);
+ drive.hidden=!secret;
+ function describe(){
+  if(secret)return;
+  const hint=el('guest').querySelector('p');
+  if(hint){
+   hint.removeAttribute('data-i18n');
+   hint.textContent=copy('Google abre una cuenta de prueba en este navegador. Si borras los datos de este sitio, pierdes el acceso.','Google opens a test account in this browser. Clearing site data loses access.');
+  }
+ }
+ describe();
+ document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',describe));
+ button.onclick=()=>login(false);
+ drive.onclick=()=>login(true);
+ async function login(backup:boolean){
+  if(!client||(backup&&!secret)){status(copy('Configura Google y recompila.','Configure Google and rebuild.'));return}
   const popup=window.open('about:blank','_blank','popup,width=500,height=650');
   if(!popup){status(copy('Permite ventanas emergentes.','Allow popups.'));return}
   const attempt=begin(()=>popup.close());
   try{
    const redirect=new URL('auth/callback.html',location.origin+location.pathname).href;
-   const auth=await authorize(client,redirect);
+   const auth=await authorize(client,redirect,backup,!secret);
    if(attempt!==generation)return;
    const reply=await new Promise((resolve,reject)=>{
     const deadline=Date.now()+300000;
@@ -46,7 +61,7 @@ function start(){
     function receive(event:MessageEvent){
      if(event.origin!==location.origin||event.source!==popup||event.data?.state!==auth.flow.state)return;
      finish();
-     resolve(event.data);
+     if(event.data?.error==='access_denied')reject(Error('denied'));else resolve(event.data);
     }
     const poll=setInterval(()=>{
      if(attempt!==generation||popup.closed||Date.now()>deadline){finish();reject(Error('OAuth'))}
@@ -59,19 +74,25 @@ function start(){
    const api=await import('./passkey.mjs');
    const data=await exchange(auth,reply,secret);
    let key;
-   try{key=await api.derive(data.id,data.secret)}finally{data.secret.fill(0)}
+   if(attempt!==generation){if('secret' in data)data.secret.fill(0);return}
+   if(backup){
+    if(!('secret' in data))throw Error('Drive recovery missing');
+    try{key=await api.derive(data.id,data.secret)}finally{data.secret.fill(0)}
+   }else key=await (await import('./device.mjs')).deviceKey(data.id);
    if(attempt!==generation)return;
-   const pin='ms:drive:'+data.id;
+   const pin=(backup?'ms:drive:':'ms:device:')+data.id;
    const prior=localStorage.getItem(pin);
    if(prior&&prior!==key.address)throw Error('Address mismatch');
    localStorage.setItem(pin,key.address);
    account=key;
    until=data.until;
    window.setTimeout(end,(until-now())*1000);
-   signedIn('google','Google',key.address);
+   signedIn('google',backup?'Google + Drive':copy('Google local','Local Google'),key.address);
    void refresh();
   }catch(e){
    if(attempt!==generation||e instanceof Error&&e.message==='OAuth')return;
+   if(e instanceof Error&&e.message==='denied'){status(copy('Acceso denegado. Revisa tu invitación de prueba y el permiso de Drive.','Access denied. Check your test invitation and Drive permission.'));return}
+   if(!backup){status(copy('Comprueba el cliente de Google, la hora y el almacenamiento del navegador.','Check Google client, clock and browser storage.'));return}
    status(copy('Revisa la URI autorizada, Drive y los permisos. ','Check redirect URI, Drive and permissions. ')+new URL('auth/callback.html',location.href).href);
   }finally{if(attempt===generation)stop();popup.close()}
  };
@@ -110,6 +131,8 @@ function draw(){
  el('balance').textContent=balance;
  el('account-access').textContent=active.name+' · '+balance;
 }
+export function currentUser(){return active}
+let pending='';
 function signedIn(id:string,name:string,address:string){
  active={id,name,address};
  const picker=el('recipient') as HTMLSelectElement;
@@ -121,6 +144,7 @@ function signedIn(id:string,name:string,address:string){
  el('access-address').textContent=address;
  (el('explore-user') as HTMLAnchorElement).href='https://preprod.cardanoscan.io/address/'+address;
  draw();
+ if(pending){const intent=pending;pending='';queueMicrotask(()=>el(intent).click())}
 }
 async function refresh(){
  const previous=active;
@@ -139,7 +163,8 @@ function scan(){
  list.replaceChildren();
  for(const [id,name] of providers((window as any).cardano)){
   const button=document.createElement('button');
-  button.textContent=name;
+  button.textContent=name.replace(/^./,x=>x.toUpperCase());
+  button.dataset.initial=name[0].toUpperCase();
   list.append(button);
   button.onclick=async()=>{
    const attempt=begin();
@@ -173,15 +198,58 @@ export function bindAccess(){
  function open(){
   status('');
   if(!active)scan();
-  d.showModal();
+  (el('funding') as HTMLDialogElement).close();
+  if(d.open){d.close();return}
+  d.show();place(d);
  }
  el('account-access').onclick=open;
  el('start-real').onclick=open;
+ for(const [id,intent] of [['sell','personal-connect'],['buy','personal-pay'],['pool-open','top-up']]){
+  el(id).onclick=()=>{
+   if(active){el(intent).click();return}
+   pending=intent;
+   if(!d.open)open();
+  };
+ }
+ el('read-bill').onclick=async()=>{
+  try{
+   const url=new URL((el('bill-url') as HTMLInputElement).value);
+   if(url.origin!==location.origin||url.pathname!==location.pathname)throw Error();
+   readRequest(url.hash);
+   location.hash=url.hash;
+  }catch{el('role-guide').textContent=copy('Revisa el enlace de cobro.','Check the payment link.')}
+ };
+ el('personal-pay').onclick=async()=>{
+  if(!active)return;
+  d.close();document.body.dataset.audience='buyer';
+  const {current}=await import('../deployment/journal');
+  if(current().intent)showView('checkout');
+  else if(!(el('recover-payment') as HTMLInputElement).value){
+   showView('overview');
+   el('bill-entry').hidden=false;
+   el('role-guide').textContent=copy('Pide el enlace al comercio para revisar el importe.','Ask the store for its link to check the total.');
+   (el('bill-url') as HTMLInputElement).focus();
+   return;
+  }else showView('activity');
+  const engine=await import('../settlement/controller');
+  if(!current().intent)await engine.dispatch('recover');
+  if(current().intent)await engine.dispatch(active.id==='google'?'social':'connect');
+ };
+ for(const id of ['account-box','funding']){
+  const panel=el(id) as HTMLDialogElement;
+  document.addEventListener('pointerdown',event=>{
+   if((el('review-dialog') as HTMLDialogElement).open)return;
+   if(panel.open&&event.target instanceof Node&&!panel.contains(event.target)&&!el('account-access').contains(event.target)&&el('connecting').hidden)panel.close();
+  });
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel.open)panel.close()});
+  window.addEventListener('resize',()=>{if(panel.open)place(panel)});
+ }
+
  for(const button of document.querySelectorAll<HTMLElement>('[data-connect-shortcut],#connect')){
   button.addEventListener('click',event=>{event.stopImmediatePropagation();open()},true);
  }
  el('cancel-login').onclick=()=>{stop();status('')};
- d.addEventListener('close',()=>{stop();status('')});
+ d.addEventListener('close',()=>{pending='';stop();status('')});
  el('scan').onclick=scan;
  el('logout-access').onclick=end;
  el('refresh-user').onclick=refresh;
@@ -191,7 +259,7 @@ export function bindAccess(){
  };
  el('personal-connect').onclick=async()=>{
   if(!active)return;
-  d.close();showView('setup');
+  d.close();document.body.dataset.audience='seller';el('bill-entry').hidden=true;el('role-guide').textContent='';showView('setup');
   const engine=await import('../settlement/controller');
   await engine.dispatch(active.id==='google'?'social':'connect');
  };
@@ -199,4 +267,10 @@ export function bindAccess(){
  document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',draw));
  window.addEventListener('pagehide',()=>{stop();reset()});
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+}
+
+export function place(d:HTMLDialogElement){
+ const box=el('account-access').getBoundingClientRect();
+ d.style.top=Math.min(Math.max(10,box.bottom+9),innerHeight*.24)+'px';
+ d.style.right=Math.max(10,innerWidth-box.right)+'px';
 }

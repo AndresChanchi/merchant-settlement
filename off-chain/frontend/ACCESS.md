@@ -1,9 +1,26 @@
-# Browser-only Preprod pilot
+# Preprod account access
 
-Serve frontend/dist on a dedicated origin. Use a Web OAuth client for a disposable test project, enable Google Drive API and grant test users access. Register the exact JavaScript origin and the absolute auth/callback.html URL in that directory. The development callback is http://localhost:5173/auth/callback.html. The PKCE code exchange sends a client secret that is public in the bundle. Use a dedicated test client. CORS and Google policy can block the exchange.
+The standard Google button requests only `openid email profile`. The optional Google + Drive button also requests `https://www.googleapis.com/auth/drive.appdata`. They open distinct accounts. Wallets work independently through CIP-30. For the same Google identity choose the same mode each time.
+
+## Local Google
+
+A successful login verifies the ID token and looks up a non-exportable Ed25519 signing key in IndexedDB. Creation uses cryptographic randomness and a serialized read-write transaction. The same browser profile and origin can reopen it. Clearing storage, changing profile or origin, or using another device can lose access. Google alone cannot reconstruct this key. Same-origin code can invoke it. Use a dedicated origin. Never assume local key storage proves OAuth on chain.
+
+## Drive recovery
 
 The browser checks Google JWT signatures, nonce, expiry and audience. A random 32-byte secret in appDataFolder and the verified Google subject determine the enterprise key. Google Drive access can recover the key. Loss of the file or client changes the account. Concurrent first registrations can create duplicate files and require manual reconciliation. Use disposable test ADA. Previous issuer balances belong to separate addresses.
 
-Choose a CIP-30 wallet configured for Preprod or sign in with Google. For a prepaid grant, connect a funded account first. Generate a code, keep a private copy, fund it once and wait for confirmation before sharing. Anyone with the code controls the 14 tADA output. The recipient chooses the destination and signs the redemption using the voucher. A 5 tADA output is reserved for collateral. The rest covers fees and the recipient balance. A voucher supplies ADA only. Demo invoice assets require separate funding. Verify pending transaction hashes before any retry.
+## Google Auth Platform
+
+Configure a Web client with an external audience. Authorize http://localhost:5173 and the exact redirect http://localhost:5173/auth/callback.html for local development. A host, port or path change needs new values. Google accepts the basic OpenID scopes under its Testing exception. Kipio requests openid, email and profile. The extra Drive scope removes that exception even though Google classifies it as non-sensitive. Enable Drive API for recovery. In Testing, add users under Audience for Drive. To allow general Drive access use an appropriate external published OAuth project and complete applicable consent, domain and verification requirements. Google publishing status is independent of Cardano Preprod. Organization restrictions may still apply.
+
+A 400 origin_mismatch concerns the JavaScript origin. A 400 redirect_uri_mismatch concerns the exact callback. A 403 access_denied mentioning approved testers concerns audience and scopes. The browser cannot read a Google-hosted error page cross-origin. Closing the popup clears pending UI. A callback error is handled only for the expected origin, window and state.
+
+The current Web code exchange uses PKCE S256 and a client secret visible in the compiled browser bundle. Treat this as a disposable local experiment. PKCE does not hide a bundled OAuth secret. Do not publish that build. A public release needs a supported browser flow or a protected exchange and dedicated origin. Never store credentials, bearer tokens or raw callback URLs in commits. The sanitized archive disables this exchange. With a configured public client ID it requests only an OpenID ID token in the callback fragment. It clears the fragment immediately, validates source, origin, state, nonce, issuer, audience, signature and lifetime, and never requests an access token. This compatibility path uses the OpenID implicit ID-token response, not PKCE. It cannot recover Drive accounts. Test with the exact production origin and callback before publishing. The app does not use email or profile claims to derive signing keys.
+
+References
+- https://support.google.com/cloud/answer/15549945
+- https://developers.google.com/workspace/drive/api/guides/appdata
+- https://github.com/AndresChanchi/vaultchain-sovereign-agent/blob/f45c200e96c18836992fe7f62844b0bd8fb7ce06/frontend/src/hooks/web3/useOAuthLogin.ts
 
 The hosted site needs a CORS-capable Preprod provider. Public Koios access is subject to availability. Configure an external endpoint or enter a provider key in the workspace if needed. Practice and operator demos are optional.

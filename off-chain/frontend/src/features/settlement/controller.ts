@@ -21,7 +21,7 @@ function initProvider(){
   const key=field('provider-key');
   const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
   if(mode==='koios'){
-    if(providerIdentity!=='koios'){provider=new PreprodKoios(location.origin);providerIdentity='koios';}
+    if(providerIdentity!=='koios'){provider=new PreprodKoios(local&&import.meta.env.VITE_LOCAL_KOIOS==='1'?location.origin:undefined);providerIdentity='koios';}
     return;
   }
   let endpoint:string;
@@ -131,7 +131,7 @@ run('social',async()=>{
   principal=k;adopt(fresh);element('statusbar').hidden=!journal.pending;
 });
 run('connect',async()=>{
-  clearWallet();initProvider();await preprod();note('info','Opening Eternl session');
+  clearWallet();initProvider();await preprod();note('info','Opening wallet session');
   const fresh=await readWallet(preferredKeys());await verifyWalletNetwork(fresh);
   if(current().settings)await verifySettings(provider,current().settings!);
   observedTime=await chainTime(provider);adopt(fresh);note('info',`Wallet connected: ${connectedKey}; ${fresh.collateral.length} collateral UTxOs`);
@@ -181,3 +181,61 @@ run('reconcile',reconcile);
 run('check-chain',async()=>{initProvider();await preprod();observedTime=await chainTime(provider);status(`Chain time: ${new Date(observedTime).toISOString()}`);});
 run('export',()=>{const m=current();let scripts:unknown=null;if(m.settings){const s=deriveScripts(new TxBuilder({network}),m.settings);scripts={merchantPolicy:s.merchantPolicy,merchantAddress:s.merchantAddress,treasuryHash:s.treasuryHash,treasuryAddress:s.treasuryAddress,paymentPolicy:s.paymentPolicy,paymentAddress:s.paymentAddress};}const data=display({manifest:m,scripts,pending:journal.pending?.txId});const url=URL.createObjectURL(new Blob([data+'\n'],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='merchant-preprod.json';a.click();URL.revokeObjectURL(url);});
 render();
+
+import {voucher,claim} from '../access/voucher.mjs';
+const result=()=>element('fund-result');
+async function voucherTransfer(tx:BuiltTx,approve:(hash:string)=>void,label:string){
+ const key='ms:voucher:'+tx.txHash;
+ invariant(!localStorage.getItem(key),'Check the previous transaction');
+ const summary=display({action:label,txId:tx.txHash,feeLovelace:String(tx.fee),outputs:tx.outputs});
+ if(!await reviewTransaction(summary))return;
+ approve(tx.txHash);
+ await tx.sign({partial:false});
+ localStorage.setItem(key,'pending');
+ result().textContent=t('submittedVoucher')+' · '+tx.txHash;
+ await tx.submit();
+ for(let i=0;i<8;i++){
+  await sleep(4000);
+  try{
+   const receipt=await provider.get('txs/'+tx.txHash);
+   if(receipt.hash===tx.txHash&&receipt.valid_contract===true){
+    localStorage.setItem(key,'confirmed');
+    result().textContent=t('confirmedVoucher')+' · '+tx.txHash;
+    status(t('confirmedVoucher'));
+    return;
+   }
+  }catch{continue}
+ }
+ status(t('unknown'));
+}
+run('give-voucher',async()=>{
+ const code=field('new-code');
+ const bank=await voucher(code);
+ const w=await connected();
+ const marker='ms:gift:'+bank.address;
+ invariant(!localStorage.getItem(marker),'Check the previous voucher');
+ const tx=await new TxBuilder({network,provider}).build([
+  output({address:bank.address,value:{lovelace:14000000n}})
+ ],{payer:w});
+ invariant(BigInt(tx.fee)>0n&&BigInt(tx.fee)<=500000n,'Fee limit');
+ await voucherTransfer(tx,hash=>{
+  localStorage.setItem(marker,hash);
+  w.approve?.(hash);
+ },t('grant'));
+});
+run('redeem-voucher',async()=>{
+ const bank=await voucher(field('voucher-code'));
+ const choice=field('recipient');
+ let recipient=social()?.address;
+ if(choice!=='google'){
+  const external=await BrowserWallet.enable(choice);
+  invariant(await external.getNetworkId()===0,'Select Preprod');
+  recipient=await external.getChangeAddress();
+ }
+ invariant(recipient,t('goGoogle'));
+ initProvider();
+ await preprod();
+ const coins=await provider.fetchAddressUTxOs(bank.address);
+ const {tx,wallet:gift}=await claim(bank,coins,recipient,new TxBuilder({network,provider}));
+ await voucherTransfer(tx,hash=>gift.approve(hash),t('claim'));
+});

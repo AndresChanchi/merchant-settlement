@@ -7,7 +7,7 @@ import {applyLanguage,setLanguage,t} from './shared/i18n';
 import {note,copyNotes,clearNotes,safeError} from './shared/diagnostics';
 import {element,renderView,showView,status} from './app/view';
 import {journal,encode,restoreJournal} from './features/deployment/journal';
-import {bindDemo,renderDemo} from './features/demo/model';
+import {bindFunding} from './features/access/funding';
 let engine:Promise<typeof import('./features/settlement/controller')>|undefined;
 let loading=false;
 const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
@@ -15,18 +15,17 @@ const mode=element('provider-mode') as HTMLSelectElement;
 const publicEndpoint=import.meta.env.VITE_PUBLIC_PREPROD_ENDPOINT?.trim();
 (mode.querySelector('option[value=local]') as HTMLOptionElement).disabled=!local;
 (mode.querySelector('option[value=public]') as HTMLOptionElement).disabled=!publicEndpoint;
-const loopback=['http://localhost:5173','http://127.0.0.1:5173'].includes(location.origin);
-(mode.querySelector('option[value=koios]') as HTMLOptionElement).disabled=!loopback;
-mode.value=loopback?'koios':local?'local':publicEndpoint?'public':'demeter';
+(mode.querySelector('option[value=koios]') as HTMLOptionElement).disabled=false;
+mode.value=publicEndpoint?'public':'koios';
 function modeUI(){element('provider-secret').hidden=!['demeter','blockfrost'].includes(mode.value);}
 mode.addEventListener('change',()=>{(element('provider-key') as HTMLInputElement).value='';modeUI();});modeUI();
 const root=document.documentElement;root.dataset.theme=localStorage.getItem('ms:theme')??(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
 function setThemeLabel(){element('theme').setAttribute('aria-label',t('theme'));element('theme').title=t('theme');}
 element('theme').addEventListener('click',()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';localStorage.setItem('ms:theme',root.dataset.theme);});
-document.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach(b=>b.addEventListener('click',()=>{setLanguage(b.dataset.lang!);renderView();renderDemo();setThemeLabel();}));
+document.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach(b=>b.addEventListener('click',()=>{setLanguage(b.dataset.lang!);renderView();setThemeLabel();}));
 document.querySelectorAll<HTMLElement>('[data-view]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();showView(b.dataset.view!);}));
 window.addEventListener('hashchange',route);
-document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b=>b.addEventListener('click',async()=>{if(loading)return;try{if(b.id==='connect'&&!local&&mode.value!=='public'&&!(element('provider-key') as HTMLInputElement).value.trim()){status(t('publicUnavailable'),true);return;}if(!engine){loading=true;renderView({connected:false,key:'',busy:true});status(t('loading'));note('info',t('loading'));engine=import('./features/settlement/controller');}const module=await engine;loading=false;await module.dispatch(b.id);}catch(e){loading=false;engine=undefined;note('error',safeError(e));status(t('rejected')+' '+safeError(e),true);renderView({connected:false,key:'',busy:false});}}));
+document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b=>b.addEventListener('click',async()=>{if(loading)return;try{if(b.id==='connect'&&!local&&mode.value!=='public'&&mode.value!=='koios'&&!(element('provider-key') as HTMLInputElement).value.trim()){status(t('publicUnavailable'),true);return;}if(!engine){loading=true;renderView({connected:false,key:'',busy:true});status(t('loading'));note('info',t('loading'));engine=import('./features/settlement/controller');}const module=await engine;loading=false;await module.dispatch(b.id);}catch(e){loading=false;engine=undefined;note('error',safeError(e));status(t('rejected')+' '+safeError(e),true);renderView({connected:false,key:'',busy:false});}}));
 document.querySelectorAll<HTMLElement>('[data-connect-shortcut]').forEach(b=>b.addEventListener('click',()=>element('connect').click()));
 element('dismiss-status').addEventListener('click',()=>{if(!journal.pending)element('statusbar').hidden=true;});
 element('copy').addEventListener('click',async()=>status(t(await copyNotes()?'copied':'copyFallback')));element('clear').addEventListener('click',clearNotes);
@@ -35,4 +34,4 @@ element('review-toggle').addEventListener('click',()=>{const body=element('revie
 function download(name:string,text:string){const url=URL.createObjectURL(new Blob([text],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 element('backup').addEventListener('click',()=>download('merchant-preprod-journal.json',encode(journal)+'\n'));
 const picker=element('journal-file') as HTMLInputElement;element('restore').addEventListener('click',()=>picker.click());picker.addEventListener('change',async()=>{try{const file=picker.files?.[0];if(!file)return;if(file.size>2_000_000)throw new Error('Journal backup too large');restoreJournal(await file.text());note('info','Journal imported; on-chain checks remain required');renderView();}catch(e){note('error',safeError(e));status(safeError(e),true);}finally{picker.value='';}});
-applyLanguage();setThemeLabel();bindDemo();bindRoleDemo();bindAccess();renderView();share();route();note('info',`UI ready; journal confirmed=${journal.confirmed.history.length}; pending=${journal.pending?.txId??'none'}`);
+applyLanguage();setThemeLabel();bindFunding();bindRoleDemo();bindAccess();renderView();share();route();note('info',`UI ready; journal confirmed=${journal.confirmed.history.length}; pending=${journal.pending?.txId??'none'}`);

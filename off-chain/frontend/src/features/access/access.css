@@ -23,3 +23,11 @@
  }
  @keyframes arrive{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 }
+.funding{--x:22%;--y:20%;display:grid;grid-template-columns:1fr 1fr;gap:clamp(1rem,4vw,4rem);margin:2rem 0;padding:clamp(1rem,4vw,3rem);background:radial-gradient(ellipse 400px 270px at var(--x) var(--y),#28cda032,transparent),var(--paper);border:1px solid var(--line);border-radius:1.6rem}
+.funding>div{min-width:0}.funding h2{font-size:clamp(1.65rem,3vw,2.65rem);line-height:1.08;letter-spacing:-.05em;margin:.7rem 0}
+.funding p,.funding details,.journey{line-height:1.55;margin:1rem 0}
+.funding select,.funding input{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:.7rem;margin:.5rem 0;max-width:100%}
+.funding select{margin-inline:.45rem}.funding input{width:100%;font-family:monospace}.funding output{overflow-wrap:anywhere}
+.journey summary,.funding summary{cursor:pointer;font-weight:600}.google-entry{border-radius:2rem;background:var(--ink);color:var(--paper)}
+@media(max-width:800px){.funding{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){.funding button,.google-entry{transition:transform .2s,box-shadow .2s}.funding button:hover,.google-entry:hover{transform:translateY(-2px);box-shadow:0 6px 18px #108a6926}}

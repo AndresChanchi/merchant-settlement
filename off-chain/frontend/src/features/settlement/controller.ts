@@ -239,3 +239,16 @@ run('redeem-voucher',async()=>{
  const {tx,wallet:gift}=await claim(bank,coins,recipient,new TxBuilder({network,provider}));
  await voucherTransfer(tx,hash=>gift.approve(hash),t('claim'));
 });
+
+export async function balanceFor(id:string,address:string):Promise<bigint>{
+ if(id!=='google'){
+  const api=await BrowserWallet.enable(id);
+  invariant(await api.getNetworkId()===0&&await api.getChangeAddress()===address,'Account changed');
+  const assets=await api.getBalance();
+  return BigInt(assets.find(a=>a.unit==='lovelace')?.quantity??'0');
+ }
+ initProvider();
+ await preprod();
+ const entries=await provider.fetchAddressUTxOs(address);
+ return entries.reduce((sum,item)=>sum+qty(item,'lovelace'),0n);
+}

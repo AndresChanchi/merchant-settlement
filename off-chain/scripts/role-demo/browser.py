@@ -44,6 +44,9 @@ with sync_playwright() as p:
     data={'id':'one'}
    elif 'alt=media' in u.query:data=records[0]
    elif 'drive/v3/files' in u.path:data={'files':[{'id':'one'}] if records else []}
+   elif u.hostname=='preprod.koios.rest' and r.request.method=='OPTIONS':return r.fulfill(status=204,headers=headers)
+   elif u.path.endswith('/genesis'):data=[dict(networkid='Testnet',networkmagic='1')]
+   elif u.path.endswith('/address_info'):data=[dict(address=r.request.post_data_json['_addresses'][0],utxo_set=[])]
    elif u.path.startswith('/api/'):errors.append(u.path);return r.abort()
    else:return r.continue_()
    r.fulfill(json=data,headers=headers)
@@ -51,26 +54,41 @@ with sync_playwright() as p:
   page=context.new_page()
   page.on('pageerror',lambda error:errors.append(str(error)))
   page.set_default_timeout(15000)
-  page.add_init_script("window.cardano={lace:{enable:async()=>{},name:'Lace'}}")
+  page.add_init_script("window.cardano={lace:{enable:()=>new Promise(()=>{}),name:'Lace'}}")
   page.goto(origin)
   page.click('[data-lang=es]')
-  assert page.locator('#demo').count()==0
-  assert page.locator('#recipient option').count()==2
+  page.wait_for_timeout(550)
+  page.screenshot(path='/tmp/merchant-'+str(width)+'.png',full_page=True)
+  assert page.evaluate("document.documentElement.scrollWidth")<=width
+  assert not page.is_visible('#funding')
+  page.click('#try-now')
+  page.click('[data-demo-role=customer]')
+  page.click('#practice-act')
+  page.click('#practice-close')
+  page.click('#account-access')
+  page.click('#wallet-list button')
+  page.click('#cancel-login')
+  assert page.is_visible('.google-entry')
+  page.evaluate("window.originalOpen=window.open;window.open=()=>({closed:true,close(){},location:{replace(){}}})")
   page.click('.google-entry')
-  try:page.click('#account-access')
+  page.wait_for_selector('.google-entry:visible')
+  assert not page.inner_text('#login-info')
+  page.evaluate('window.open=window.originalOpen')
+  page.click('.google-entry')
+  try:page.wait_for_selector('#access-address:visible')
   except Exception:
-   print(errors,page.locator('#auth-status').inner_text())
+   print(errors,page.locator('#login-info').inner_text())
    raise
   address=page.inner_text('#access-address')
   assert address.startswith('addr_test1v')
   if width==360:first=address
   else:assert first==address
-  page.click('#close-access')
-  page.click('#funding summary')
+  expect(page.locator('#balance')).to_contain_text('Sin fondos',timeout=12000)
+  page.click('#top-up')
+  page.click('#by-gift')
   page.click('#generate-code')
   assert len(page.input_value('#new-code'))==43
-  assert page.evaluate('document.documentElement.scrollWidth')<=width
   assert not errors,errors
-  print('PASS',width,'Google PKCE popup, JWT, Drive, wallet picker, voucher')
+  print('PASS',width,'login cancellation, practice, Google PKCE, recovery and funding')
   context.close()
  browser.close()

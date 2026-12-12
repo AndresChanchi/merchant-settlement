@@ -1,3 +1,5 @@
+import {welcome} from './features/welcome/scene';
+import './features/welcome/scene.css';
 import './app/styles.css';
 import './features/access/access.css';
 import {bindAccess} from './features/access/access';
@@ -19,7 +21,7 @@ const publicEndpoint=import.meta.env.VITE_PUBLIC_PREPROD_ENDPOINT?.trim();
 mode.value=publicEndpoint?'public':'koios';
 function modeUI(){element('provider-secret').hidden=!['demeter','blockfrost'].includes(mode.value);}
 mode.addEventListener('change',()=>{(element('provider-key') as HTMLInputElement).value='';modeUI();});modeUI();
-const root=document.documentElement;root.dataset.theme=localStorage.getItem('ms:theme')??(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+const root=document.documentElement;root.dataset.theme=localStorage.getItem('ms:theme')??'dark';
 function setThemeLabel(){element('theme').setAttribute('aria-label',t('theme'));element('theme').title=t('theme');}
 element('theme').addEventListener('click',()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';localStorage.setItem('ms:theme',root.dataset.theme);});
 document.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach(b=>b.addEventListener('click',()=>{setLanguage(b.dataset.lang!);renderView();setThemeLabel();}));
@@ -34,4 +36,4 @@ element('review-toggle').addEventListener('click',()=>{const body=element('revie
 function download(name:string,text:string){const url=URL.createObjectURL(new Blob([text],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 element('backup').addEventListener('click',()=>download('merchant-preprod-journal.json',encode(journal)+'\n'));
 const picker=element('journal-file') as HTMLInputElement;element('restore').addEventListener('click',()=>picker.click());picker.addEventListener('change',async()=>{try{const file=picker.files?.[0];if(!file)return;if(file.size>2_000_000)throw new Error('Journal backup too large');restoreJournal(await file.text());note('info','Journal imported; on-chain checks remain required');renderView();}catch(e){note('error',safeError(e));status(safeError(e),true);}finally{picker.value='';}});
-applyLanguage();setThemeLabel();bindFunding();bindRoleDemo();bindAccess();renderView();share();route();note('info',`UI ready; journal confirmed=${journal.confirmed.history.length}; pending=${journal.pending?.txId??'none'}`);
+applyLanguage();welcome();setThemeLabel();bindFunding();bindRoleDemo();bindAccess();renderView();share();route();note('info',`UI ready; journal confirmed=${journal.confirmed.history.length}; pending=${journal.pending?.txId??'none'}`);

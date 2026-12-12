@@ -217,3 +217,13 @@ Test asset unit: `54fb98cb4bd0c05eb8eabf130ac9fe5ad52c3af1f027218974cb9d9f4d532d
 | withdraw | [af1a87f3b4f0f42911b1f8326060c2e3f9840fba179255370078379cc9d91650](https://preprod.cardanoscan.io/transaction/af1a87f3b4f0f42911b1f8326060c2e3f9840fba179255370078379cc9d91650) | 364760 |
 
 Run `mise exec -- just verify-preprod` for a fresh read. The four checkout operations moved 10,000 units, with 100 to the fee key and 9,900 withdrawn after settlement. The reserve of 6 tADA returned separately. Network fees exclude asset creation and other wallet preparation. The fee recipient and withdrawal key coincide in this example. The provider remains a trust assumption.
+
+### Two-device checkout
+
+1. Issue a payment in the merchant workspace. Copy the link.
+2. On a separate browser profile open the link, confirm the merchant and
+   provider, and recover the live invoice. Verify the asset policy, name,
+   quantity and expiration. Pay using the funded customer wallet.
+3. Refresh the invoice on the first device. Settle before expiry or refund
+   a funded payment after expiry. Withdraw the lot using the merchant key.
+   Key rotation and multiple concurrent lots require the protocol API.

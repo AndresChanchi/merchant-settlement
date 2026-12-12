@@ -1,4 +1,9 @@
 export const en = {
+  "sharePayment": "Copy payment link",
+  "refreshPayment": "Refresh invoice",
+  "occupied": "Open this request in a clean browser profile. The current journal is preserved.",
+  "inspectRequest": "Check the merchant identifier independently. Choose Recover to read the ledger, then verify the asset and amount before signing.",
+  "badRequest": "Invalid Preprod payment reference.",
   "brand": "Merchant Settlement",
   "eyebrow": "CARDANO / PREPROD",
   "hero": "Make every payment count.",

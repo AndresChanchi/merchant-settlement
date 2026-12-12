@@ -1,5 +1,10 @@
 import type { TranslationKey } from "./en";
 export const es : Record<TranslationKey, string> = {
+  "sharePayment": "Copiar enlace de cobro",
+  "refreshPayment": "Actualizar orden",
+  "occupied": "Abre el enlace en otro perfil. Se conserva el historial actual.",
+  "inspectRequest": "Confirma el identificador del comercio por otro canal. Pulsa Recuperar para consultar la red y comprueba el activo y el monto antes de firmar.",
+  "badRequest": "Referencia de pago Preprod inválida.",
   "brand": "Merchant Settlement",
   "eyebrow": "CARDANO / PREPROD",
   "hero": "Cada pago, bajo tu control.",

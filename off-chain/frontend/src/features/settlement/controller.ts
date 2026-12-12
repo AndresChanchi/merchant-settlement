@@ -120,7 +120,19 @@ run('connect',async()=>{
 run('disconnect',()=>{clearWallet();element('statusbar').hidden=!journal.pending;note('info','Wallet session disconnected locally');});
 const recoveryRef=():SettingsRef=>({policyId:field('recover-policy'),address:field('recover-address'),tokenName:'73657474696e6773'});
 run('use-deployment',async()=>{await connected();invariant(!current().settings,'Existing workspace');const settings=recoveryRef();await verifySettings(provider,settings);save({confirmed:{...current(),settings,merchantKey:connectedKey}});status(t('included'));});
-run('recover',async()=>{initProvider();await preprod();invariant(!journal.pending,'Reconcile pending transaction first');invariant(!current().account&&!current().lot&&!current().intent,'Existing workspace: refusing to replace an active account; use a new browser profile for a different account');const recovered=await recoverWorkspace(provider,recoveryRef(),field('recover-merchant'),field('recover-payment'));observedTime=await chainTime(provider);save({confirmed:recovered});clearWallet();status(t('included'));showView(recovered.lot?'treasury':recovered.intent?'checkout':'setup');});
+run('refresh-payment',async()=>{
+  const m=current(),prior=m.intent;
+  invariant(m.account&&m.settings&&prior&&!journal.pending,'No live invoice');
+  initProvider();await preprod();
+  const fresh=await recoverWorkspace(provider,m.settings,m.account.marker,prior.terms.marker);
+  invariant(fresh.intent&&display(fresh.intent.terms)===display(prior.terms),'Terms mismatch');
+  invariant(!prior.customer||prior.customer===fresh.intent.customer,'Stale or conflicting payment state');
+  invariant(fresh.merchantKey===m.merchantKey,'Merchant key changed');
+  observedTime=await chainTime(provider);
+  save({confirmed:{...m,account:fresh.account,intent:fresh.intent,phase:fresh.phase}});
+  status(t('included'));
+});
+run('recover',async()=>{initProvider();await preprod();invariant(!journal.pending,'Reconcile pending transaction first');invariant(!current().settings&&!current().history.length&&!current().account&&!current().lot&&!current().intent,'Existing workspace: refusing to replace an active account; use a new browser profile for a different account');const recovered=await recoverWorkspace(provider,recoveryRef(),field('recover-merchant'),field('recover-payment'));observedTime=await chainTime(provider);save({confirmed:recovered});clearWallet();status(t('included'));showView(recovered.lot?'treasury':recovered.intent?'checkout':'setup');});
 run('settings',async()=>{const w=await connected();invariant(!current().settings,'Settings already recorded');const s=await launchPaymentSettings({provider,network,wallet:w,fee:{paused:false,rate:100n,key:connectedKey}});invariant(s.deployment.authKeyHash===connectedKey,'Settings requires the active change credential; reconnect with the merchant single-address account');await send(s.built,'settings',{settings:s.ref,settingsDeployment:s.deployment,merchantKey:connectedKey});});
 run('mint',async()=>{const w=await connected();onlyMerchant();invariant(!current().asset,'Asset already recorded');const address=field('customer');invariant(address.startsWith('addr_test1')&&deserializeAddress(address).pubKeyHash,'Customer testnet payment address required');const native={type:'sig' as const,keyHash:connectedKey};const asset={policy:resolveNativeScriptHash(native),name:'4d532d54455354'};note('info','Building native asset mint');const b=await new TxBuilder({network,provider}).build([mint.native({script:native,assets:{[asset.name]:40000n}}),guard.pubKey({keyHash:connectedKey}),output({address,value:{lovelace:5_000_000n,[assetUnit(asset)]:40000n}})],{payer:w});await send(b,'test-asset',{asset,customerAddress:address});});
 run('merchant',async()=>{const w=await connected();onlyMerchant();const p=protocol(w);const asset=current().asset;invariant(asset&&!current().account,'Need demo asset and no existing merchant');const c=await p.createAccount(await seed(w),asset,{members:[connectedKey],threshold:1},[connectedKey],5_000_000n);await send(c.built,'merchant',{account:c.datum});});

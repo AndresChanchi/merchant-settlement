@@ -122,12 +122,21 @@ instructions will be documented as they are verified.
 
 ## Development status
 
-The merchant settlement protocol is under development.
+The financial core has completed its first real Cardano
+ledger integration on a local Yaci devnet.
 
-The repository includes the upstream scaffold, exact settlement arithmetic,
-local OpenID snapshot signing and Aiken verification primitives. These do
-not yet constitute an implemented merchant payment protocol or zkLogin.
-Consult the engineering handoff and current tests for verified capabilities.
+Implemented and ledger-tested capabilities include merchant accounts,
+payment issuance, customer funding, exact settlement, authorized treasury
+withdrawals and permissionless refunds after expiration.
+
+The implementation includes Aiken tests, property-based testing,
+mutation testing, cross-language ABI vectors and an abstract
+machine-checked financial model in Lean 4.
+
+See [ledger evidence](evidence/verification/merchant-devnet.json).
+
+Preprod deployment, the public frontend and live private social
+authentication remain separate acceptance targets.
 
 ContractsLibrary is currently pre-release
 and unaudited.

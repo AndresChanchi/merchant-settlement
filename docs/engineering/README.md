@@ -82,6 +82,40 @@ No genuine zkLogin, Lit live execution, JWK registry validator, merchant
 validator, production frontend or Preprod deployment was demonstrated at
 this checkpoint. Check later commits and actual evidence for updates.
 
+
+## Merchant ledger checkpoint (2026-12-11)
+
+Source commit: `904e93282e8f05263fbc8c91a85e2efaca010455`.
+
+- Aiken: 150 scenarios, 7,143 checks, zero errors or warnings.
+- TypeScript: 36 unit tests passed.
+- Oracle: six local tests passed.
+- Mutation testing: eight selected mutants killed.
+- Lean 4.36.0: 15 abstract mathematical theorems.
+- Merchant E2E: ten confirmed transactions, PASS.
+- Observed isolated E2E duration: 272.90 seconds.
+
+Evidence: `evidence/verification/merchant-devnet.json`.
+
+Three independent wallets demonstrated merchant account creation,
+customer funding, permissionless settlement, authorized treasury
+withdrawal and permissionless refund after expiration.
+
+The CBOR normalization regression was reproduced with three failing
+tests and corrected with all six script identity tests passing.
+Devnet test files execute sequentially to avoid faucet contention.
+
+Remaining acceptance gates:
+
+- Full mandatory aggregate test on an ephemeral devnet.
+- Public Preprod deployment and transaction evidence.
+- Static frontend with conventional wallet authorization.
+- Independent ledger tests for rotation, consolidation and cancellation.
+- Live Lit, authenticated JWK registry and corrected zkLogin.
+- Formal Aiken/UPLC refinement beyond the abstract Lean model.
+
+Do not claim production readiness or stablecoin backing for test assets.
+
 ## Reproducible toolchain
 
 Use `mise.toml`, `on-chain/aiken.lock` and `off-chain/bun.lock`. Versions at

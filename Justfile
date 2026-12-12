@@ -41,7 +41,7 @@ build: build-on-chain build-off-chain
 # each component's tests in role order. A fullstack `protocol` component is the
 # blueprint producer, so it builds and tests first.
 test-oracle:
-    @node --test tools/openid-oracle/action.test.mjs
+    @node --test tools/openid-oracle/*.test.mjs
 
 test: build-on-chain test-on-chain test-off-chain test-oracle test-roles test-integration
     @echo '{{BOLD + BLACK + BG_GREEN}}  ✓  All tests passed  {{NORMAL}}'

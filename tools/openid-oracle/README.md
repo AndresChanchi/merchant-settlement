@@ -45,3 +45,12 @@ attestation. The registry's actual mint/spend validator must additionally
 authenticate its own input, continuation, immutable oracle policy and
 deployment identity, and derive interval bounds from the ledger transaction.
 No registry deployment or zkLogin proof verification is claimed by this step.
+
+## Independent signer experiment
+
+Run `node tools/openid-oracle/local.mjs` with Node 22+ to read Google's
+public keys, reuse the Action codec and verify one low-S secp256k1 signature.
+The key is discarded. The domain is experimental. There is no user token,
+API key, Lit invocation, registry publication or assertion of identity.
+An external verifier must pin the issuer, deployment and public key
+independently. A self-check proves encoding and signature consistency only.

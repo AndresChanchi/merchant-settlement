@@ -1,13 +1,16 @@
-// Process-scoped fallback. TLS and the original hostname still apply.
+// Only the listed hosts can use the operator's process-scoped DNS fallback.
 import dns from 'node:dns';
 import {isIPv4} from 'node:net';
 import {syncBuiltinESMExports} from 'node:module';
-const ip=process.env.MS_KOIOS_IP;
-if(ip){
- if(!isIPv4(ip))throw Error('Invalid Koios IPv4 address');
+const addresses=new Map([
+ ['preprod.koios.rest',process.env.MS_KOIOS_IP],
+ ['www.googleapis.com',process.env.MS_GOOGLE_IP]
+]);
+if([...addresses.values()].some(Boolean)){
  const original=dns.lookup;
  dns.lookup=function(host,opts,cb){
-  if(host!=='preprod.koios.rest')return original.apply(this,arguments);
+  const ip=addresses.get(host);
+  if(!ip||!isIPv4(ip))return original.apply(this,arguments);
   if(typeof opts==='function'){cb=opts;opts={}}
   if(opts?.all)queueMicrotask(()=>cb(null,[{address:ip,family:4}]));
   else queueMicrotask(()=>cb(null,ip,4));

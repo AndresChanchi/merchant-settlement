@@ -1,82 +1,96 @@
-import {challenge,authenticate} from './identity.mjs';
+import {decode} from './identity.mjs';
 import {element as el,showView} from '../../app/view';
 import {t} from '../../shared/i18n';
 
 const client=(import.meta.env.VITE_GOOGLE_CLIENT_ID??'').trim();
 const now=()=>Math.floor(Date.now()/1000);
-type Login={id:string;until:number};
-type Keys=Awaited<ReturnType<typeof import('./passkey.mjs').unlock>>;
-type GIS={initialize(o:{client_id:string;nonce:string;ux_mode:'popup';callback:(r:{credential:string})=>void}):void;renderButton(el:HTMLElement,options:object):void};
-let account:Keys|undefined,identity:Login|undefined,timer=0;
-const info=(msg:string)=>el('login-info').textContent=msg;
-export function social(){return identity&&identity.until>now()?account:undefined}
+type Keys=Awaited<ReturnType<typeof import('./passkey.mjs').derive>>;
+type GIS={
+ initialize(o:{client_id:string;nonce:string;ux_mode:'popup';callback:(r:{credential:string})=>void}):void;
+ renderButton(el:HTMLElement,options:object):void;
+};
+let account:Keys|undefined;
+let until=0;
+export function social(){return until>now()?account:undefined}
 function reset(){
- identity=undefined;account=undefined;clearTimeout(timer);
+ account=undefined;
+ until=0;
  window.dispatchEvent(new Event('merchant-logout'));
 }
 function end(){
  reset();
  location.reload();
 }
+function status(message:string){
+ const node=el('auth-status');
+ node.hidden=!message;
+ node.textContent=message;
+}
+const copy=(es:string,en:string)=>document.documentElement.lang==='es'?es:en;
+async function request(route:string,body:object){
+ const res=await fetch('/api/google/'+route,{
+  method:'POST',credentials:'omit',redirect:'error',cache:'no-store',
+  headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
+  signal:AbortSignal.timeout(25000)
+ });
+ if(!res.ok)throw Error('Identity service unavailable');
+ return res.json();
+}
 async function start(){
- if(!client){info(t('configNeeded'));return}
- const flow=await challenge(client,location.origin+'/');
+ if(!client){status(t('configNeeded'));return}
+ const slot=el('google-button');
+ const flow=await request('begin',{});
+ if(flow.client!==client||flow.redirect!==location.origin+'/')throw Error();
  const tag=document.createElement('script');
  tag.src='https://accounts.google.com/gsi/client';
  tag.referrerPolicy='strict-origin-when-cross-origin';
- tag.onerror=()=>info(t('loginFailed'));
+ tag.onerror=()=>status(t('loginFailed'));
  let consumed=false;
  tag.onload=()=>{
   const google=(window as unknown as {google:{accounts:{id:GIS}}}).google.accounts.id;
   google.initialize({client_id:client,nonce:flow.nonce,ux_mode:'popup',callback:async result=>{
    if(consumed)return;
    consumed=true;
-   el('google-button').replaceChildren();
+   slot.hidden=true;
+   status(copy('Abriendo tu cuenta…','Opening your account…'));
    try{
-    identity=await authenticate(result.credential,flow,client,location.origin+'/');
-    timer=window.setTimeout(end,(identity.until-now())*1000);
-    el('key-actions').hidden=false;
-    el('new-key').hidden=!!localStorage.getItem('ms:pin:'+identity.id);
-    info(t('useOriginal'));
-   }catch{info(t('loginFailed'))}
+    const [data,api]=await Promise.all([
+     request('open',{state:flow.state,token:result.credential}),
+     import('./passkey.mjs')
+    ]);
+    const secret=decode(data.secret);
+    delete data.secret;
+    let key;
+    try{key=await api.derive(data.id,secret)}finally{secret.fill(0)}
+    if(key.address!==data.address||!Number.isSafeInteger(data.until)||data.until<=now())throw Error();
+    const pin='ms:google:v1:'+data.id;
+    const previous=localStorage.getItem(pin);
+    if(previous&&previous!==key.address)throw Error();
+    localStorage.setItem(pin,key.address);
+    account=key;
+    until=data.until;
+    window.setTimeout(end,(until-now())*1000);
+    const button=el('account-access');
+    button.textContent=key.address.slice(0,12)+'…'+key.address.slice(-5);
+    button.hidden=false;
+    el('access-address').textContent=key.address;
+    el('personal').hidden=false;
+    el('login-info').textContent=copy('Preprod · El operador puede recuperar esta cuenta.','Preprod · The operator can recover this account.');
+    status(data.funding.status==='queued'?copy('Patrocinio solicitado · pendiente de verificación','Sponsorship requested · awaiting verification'):'');
+   }catch{
+    status(copy('No se pudo abrir la cuenta. Recarga para reintentar.','Could not open account. Reload to retry.'));
+   }
   }});
-  google.renderButton(el('google-button'),{theme:'outline',size:'large',shape:'pill',type:'standard'});
+  google.renderButton(slot,{theme:'outline',size:'medium',shape:'pill',type:'standard',text:'signin_with'});
  };
  document.head.append(tag);
 }
-async function unlock(enroll:boolean){
- const login=identity;
- if(!login||login.until<=now())return end();
- const buttons=el('key-actions').querySelectorAll('button');
- buttons.forEach(b=>b.disabled=true);
- try{
-  const api=await import('./passkey.mjs');
-  const key=await api.unlock(login.id,enroll);
-  if(identity!==login||login.until<=now())return end();
-  const name='ms:pin:'+login.id;
-  const pin=localStorage.getItem(name);
-  if(pin&&pin!==key.address)throw Error('Different account');
-  localStorage.setItem(name,key.address);account=key;
-  el('key-actions').hidden=true;
-  el('account-access').textContent=key.address.slice(0,12)+'…'+key.address.slice(-5);
-  el('access-address').textContent=key.address;
-  el('personal').hidden=false;
-  info(t('personalInfo'));
- }catch{info(t('keyFailed'))}
- finally{buttons.forEach(b=>b.disabled=false)}
-}
 export function bindAccess(){
+ if(location.origin==='http://127.0.0.1:5173')return;
  const d=el('account-box') as HTMLDialogElement;
- el('origin').textContent=location.origin;
- let started=false;
- el('account-access').onclick=()=>{
-  d.showModal();
-  if(!started){started=true;void start().catch(()=>info(t('loginFailed')))}
- };
+ el('account-access').onclick=()=>d.showModal();
  el('close-access').onclick=()=>d.close();
  el('logout-access').onclick=end;
- el('use-key').onclick=()=>void unlock(false);
- el('create-key').onclick=()=>void unlock(true);
  el('personal-connect').onclick=async()=>{
   if(!social())return end();
   d.close();
@@ -86,4 +100,5 @@ export function bindAccess(){
  };
  window.addEventListener('pagehide',reset);
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+ void start().catch(()=>status(copy('Acceso de Google no disponible.','Google sign-in unavailable.')));
 }

@@ -14,3 +14,12 @@
 .practice-controls input{width:8rem;padding:.55rem}
 @media(max-width:1150px){.top{grid-template-columns:1fr auto}.top nav{grid-column:1/-1;grid-row:2;flex-wrap:wrap}}
 @media(max-width:760px){.top{grid-template-columns:minmax(0,1fr) auto auto}.top nav{grid-row:3}.top .utilities{display:contents}.top .utilities #account-access{grid-column:1/-1;grid-row:2}.top .utilities :is(#connect,#connected-wallet){grid-row:4;grid-column:1/-1}.utilities .languages{grid-column:3;grid-row:1}.utilities #theme{grid-column:2;grid-row:1}.brand{grid-column:1;grid-row:1}}
+#google-button{min-width:0;justify-self:center}
+#auth-status{padding:.75rem;text-align:center;background:var(--ink);color:var(--paper)}
+@media(max-width:760px){.top .utilities #google-button{grid-column:1/-1;grid-row:2}}
+@media(prefers-reduced-motion:no-preference){
+ #account-access:not([hidden]),.access-dialog[open],#auth-status:not([hidden]),#practice-steps [aria-current]{
+  animation:arrive .32s cubic-bezier(.2,.8,.2,1) both
+ }
+ @keyframes arrive{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+}

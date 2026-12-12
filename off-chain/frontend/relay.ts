@@ -1,0 +1,44 @@
+import type {Connect,Plugin} from 'vite';
+import {allowed} from '../src/merchant/routes';
+
+const origin='http://127.0.0.1:5173';
+const handler:Connect.NextHandleFunction=async(req,res,next)=>{
+  const path=req.url??'';
+  if(!path.startsWith('/api/koios/'))return next();
+  const stop=(code:number)=>{res.statusCode=code;res.end();};
+  res.setHeader('cache-control','no-store');
+  if(req.headers.host!=='127.0.0.1:5173'||(req.headers.origin&&req.headers.origin!==origin)
+    ||(req.method==='POST'&&req.headers.origin!==origin)||!allowed(req.method??'',path))return stop(403);
+  try{
+    const headers:Record<string,string>={accept:'application/json'};
+    let body:Uint8Array<ArrayBuffer>|undefined;
+    if(req.method==='POST'){
+      const type=path.endsWith('/submittx')?'application/cbor':'application/json';
+      if(req.headers['content-type']?.split(';')[0]!==type)return stop(415);
+      headers['content-type']=type;
+      const chunks=[];let size=0;
+      for await(const chunk of req){
+        size+=chunk.length;if(size>262144)return stop(413);chunks.push(chunk);
+      }
+      body=new Uint8Array(Buffer.concat(chunks));
+      if(path.endsWith('/ogmios')&&JSON.parse(new TextDecoder().decode(body)).method!=='evaluateTransaction')return stop(403);
+    }
+    const response=await fetch('https://preprod.koios.rest/api/v1/'+path.slice('/api/koios/'.length),
+      {method:req.method,headers,body,redirect:'error',signal:AbortSignal.timeout(30000)});
+    if(!response.ok)return stop(response.status);
+    let size=0;const output=[];
+    if(!response.body)return stop(502);
+    for await(const chunk of response.body){
+      size+=chunk.length;if(size>8388608)return stop(502);output.push(chunk);
+    }
+    res.statusCode=response.status;
+    res.setHeader('content-type','application/json');
+    res.setHeader('x-content-type-options','nosniff');
+    res.end(Buffer.concat(output));
+  }catch{stop(502);}
+};
+export function relay():Plugin{
+  return {name:'preprod-loopback',
+    configureServer(server){server.middlewares.use(handler);},
+    configurePreviewServer(server){server.middlewares.use(handler);}};
+}

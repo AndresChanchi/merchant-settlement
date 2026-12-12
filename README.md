@@ -189,3 +189,7 @@ external Preprod provider. See [environment template](off-chain/frontend/.env.ex
 and [local actors](off-chain/scripts/role-demo/README.md). The wallet flow
 and the three managed actors use separate journals. Reconcile uncertain
 transactions before continuing. Never enter wallet words in this application.
+
+Loopback defaults to public Koios. The local actor funding shortcut needs
+the local Demeter option. Public static hosts must use an accessible
+CORS-enabled provider. [Provider constraints](spec/preprod.md).

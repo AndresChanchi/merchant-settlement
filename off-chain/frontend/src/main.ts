@@ -12,7 +12,9 @@ const mode=element('provider-mode') as HTMLSelectElement;
 const publicEndpoint=import.meta.env.VITE_PUBLIC_PREPROD_ENDPOINT?.trim();
 (mode.querySelector('option[value=local]') as HTMLOptionElement).disabled=!local;
 (mode.querySelector('option[value=public]') as HTMLOptionElement).disabled=!publicEndpoint;
-mode.value=local?'local':publicEndpoint?'public':'demeter';
+const loopback=location.origin==='http://127.0.0.1:5173';
+(mode.querySelector('option[value=koios]') as HTMLOptionElement).disabled=!loopback;
+mode.value=loopback?'koios':local?'local':publicEndpoint?'public':'demeter';
 function modeUI(){element('provider-secret').hidden=!['demeter','blockfrost'].includes(mode.value);}
 mode.addEventListener('change',()=>{(element('provider-key') as HTMLInputElement).value='';modeUI();});modeUI();
 const root=document.documentElement;root.dataset.theme=localStorage.getItem('ms:theme')??(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');

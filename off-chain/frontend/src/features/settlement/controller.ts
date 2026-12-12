@@ -10,13 +10,18 @@ import { type Account, type Asset, type Intent, type Lot, assetUnit, invariant }
 import { type SettingsRef } from '../../../../src/contract.js';
 import { chainTime, type SettingsDeployment } from '../../../../src/settings.js';
 
-let provider:BlockfrostProvider;
+import {PreprodKoios} from '../../../../src/merchant/preprod.js';
+let provider:BlockfrostProvider|PreprodKoios;
 let providerIdentity='';
 let session:WalletSession|undefined;
 function initProvider(){
   const mode=(element('provider-mode') as HTMLSelectElement).value;
   const key=field('provider-key');
   const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+  if(mode==='koios'){
+    if(providerIdentity!=='koios'){provider=new PreprodKoios(location.origin);providerIdentity='koios';}
+    return;
+  }
   let endpoint:string;
   if(mode==='local'){invariant(local,'Local proxy is not available on static hosting');endpoint=new URL('/api/blockfrost/api/v0',location.origin).href;}
   else if(mode==='public'){const configured=import.meta.env.VITE_PUBLIC_PREPROD_ENDPOINT?.trim();invariant(configured,'Public provider not configured');const u=new URL(configured);invariant(u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash,'Invalid public endpoint');endpoint=u.href;}
@@ -79,7 +84,7 @@ async function reconcile(){
       const details=await provider.get('txs/'+pending.txId);
       if(details?.valid_contract===false){note('error','Ledger reports invalid contract execution; pending retained.');throw new Error('Ledger reports invalid contract execution');}
       const utxos=await provider.fetchUTxOs(pending.txId);
-      if(details?.hash===pending.txId && utxos.length>0){save({confirmed:pending.next});status(`${t('included')}: ${pending.txId}`);render();return;}
+      if(details?.valid_contract===true && details?.hash===pending.txId && utxos.length>0){save({confirmed:pending.next});status(`${t('included')}: ${pending.txId}`);render();return;}
     }catch(e){note('warning',`Indexer attempt ${i+1}: ${safeError(e)}`);if(safeError(e).includes('invalid contract execution'))throw e;}
     if(i<7)await sleep(4000);
   }
@@ -87,6 +92,7 @@ async function reconcile(){
 }
 async function send(b:BuiltTx,action:string,changes:Partial<Manifest>){
   invariant(!journal.pending,'Reconcile pending transaction first');
+  invariant(BigInt(b.fee)>0n&&BigInt(b.fee)<=2000000n,'Preprod wallet fee limit exceeded');
   const entry:Entry={action,txId:b.txHash,feeLovelace:String(b.fee),unsignedBytes:b.tx.length/2};
   const summary=display({action,txId:b.txHash,feeLovelace:entry.feeLovelace,outputs:b.outputs,collateral:b.collateral});
   note('info',`Built ${action}: ${b.txHash}; fee ${b.fee} lovelace; unsigned bytes ${entry.unsignedBytes}`);
@@ -129,6 +135,7 @@ run('fund-demo-actors',async()=>{
   invariant(location.hostname==='127.0.0.1','Local operator only');
   const w=await connected();
   const res=await fetch('/api/role-demo/status',{cache:'no-store'});invariant(res.ok,'Start the local demo runner');
+  invariant((element('provider-mode') as HTMLSelectElement).value==='local','Actor funding requires local Demeter address history checks');
   const plan=await res.json() as {network:string;ready:boolean;working:boolean;pending:string|null;addresses:Record<string,string>;funding:{role:string;address:string;ada:number}[]};
   invariant(plan.network==='preprod'&&!plan.ready&&!plan.working&&!plan.pending,'Demo already funded or in progress');
   const roles=['merchant','customer','relayer'];invariant(Object.keys(plan.addresses).length===3&&new Set(Object.values(plan.addresses)).size===3&&plan.funding.length===9,'Invalid funding plan');

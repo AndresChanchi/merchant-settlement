@@ -6,7 +6,7 @@
     "lib": [
       "ES2022",
       "DOM",
-      "DOM.Iterable"
+      "DOM.Iterable", "DOM.AsyncIterable"
     ],
     "strict": true,
     "skipLibCheck": true,
@@ -17,6 +17,6 @@
     ]
   },
   "include": [
-    "src/**/*.ts"
+    "src/**/*.ts", "relay.ts", "vite.config.ts"
   ]
 }

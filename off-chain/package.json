@@ -23,6 +23,8 @@
     "node": ">=22"
   },
   "scripts": {
+    "frontend": "vite frontend --config frontend/vite.config.ts",
+    "frontend:build": "tsc -p frontend && vite build frontend --config frontend/vite.config.ts",
     "bundle-blueprint": "node scripts/bundle-blueprint.mjs",
     "prebuild": "bun run bundle-blueprint",
     "build": "tsc",

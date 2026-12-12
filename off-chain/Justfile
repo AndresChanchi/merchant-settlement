@@ -56,3 +56,9 @@ redeem txhash: _install
 
 clean:
     @rm -rf node_modules dist
+
+frontend: _install
+    @bun run frontend
+
+build-frontend: _install
+    @bun run frontend:build

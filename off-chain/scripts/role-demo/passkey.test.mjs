@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {cst,deserializeAddress,TxBuilder,output} from '@meshsdk/core';
+import {derive,matchHandle,inputs} from '../../frontend/src/features/access/passkey.mjs';
+import {publicId} from '../../frontend/src/features/access/identity.mjs';
+import {payer} from '../../frontend/src/features/access/payer.mjs';
+const id=await publicId('fixture','1'),prf=new Uint8Array(32).fill(7);
+test('social signer: stable enterprise address, scope and credential separation',async()=>{
+ const a=await derive(id,prf),b=await derive(id,prf);
+ assert.equal(a.address,b.address);assert.equal(deserializeAddress(a.address).pubKeyHash,a.hash);
+ assert.equal(a.privateKey.extractable,false);
+ const other=await publicId('fixture','2');
+ assert.notEqual((await derive(other,prf)).address,a.address);
+ assert.notEqual((await derive(id,new Uint8Array(32).fill(8))).address,a.address);
+ const {tag}=await inputs(id);
+ const h=new Uint8Array([...tag,...tag]);matchHandle(h,tag);
+ assert.throws(()=>matchHandle(h,new Uint8Array(16)));
+ await assert.rejects(derive(id,new Uint8Array(32)));
+});
+test('social signer: only the approved body, once, before expiry',async()=>{
+ const k=await derive(id,prf),tx='84a300800180021a00030d40a0f5f6';
+ const t=cst.Transaction.fromCbor(cst.HexBlob(tx)),hash=t.getId();
+ let active=true;
+ const w=payer(k,[],[],()=>active);
+ await assert.rejects(w.signTxWitnesses(tx));
+ w.approve(hash);
+ await assert.rejects(w.signTxWitnesses(tx.replace('0d40','0d41')));
+ w.approve(hash);
+ const witness=await w.signTxWitnesses(tx);
+ const bytes=Buffer.from(witness,'hex');
+ assert(await crypto.subtle.verify('Ed25519',k.publicKey,bytes.subarray(-64),Buffer.from(hash,'hex')));
+ await assert.rejects(w.signTxWitnesses(tx));
+ w.approve(hash);active=false;await assert.rejects(w.signTxWitnesses(tx));
+});
+test('social payer: Mesh builds and verifies a complete signed Cardano payment offline',async()=>{
+ const {DEFAULT_PROTOCOL_PARAMETERS}=await import('@meshsdk/core');
+ const k=await derive(id,prf),receiver=await derive(id,new Uint8Array(32).fill(4));
+ const utxo={input:{txHash:'aa'.repeat(32),outputIndex:0},output:{address:k.address,amount:[{unit:'lovelace',quantity:'10000000'}]}};
+ const w=payer(k,[utxo],[],()=>true);
+ const builder=new TxBuilder({network:'preprod',params:DEFAULT_PROTOCOL_PARAMETERS});
+ const b=await builder.build([output({address:receiver.address,value:{lovelace:2000000n}})],{payer:w});
+ w.approve(b.txHash);
+ await b.sign({partial:false});
+ assert.equal(b.txHash,cst.Transaction.fromCbor(cst.HexBlob(b.tx)).getId());
+});

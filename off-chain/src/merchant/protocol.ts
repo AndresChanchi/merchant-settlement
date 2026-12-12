@@ -1,4 +1,4 @@
-import { applyParamsToScript, resolveScriptHash, resolveDataHash, deserializeDatum, deserializeAddress, serializeAddressObj, pubKeyAddress, networkConfig, TxBuilder, spend, mint, output, referenceInput, guard, validity, type BuiltTx, type Data, type NetworkInput, type TxWallet, type UTxO, toMeshUtxo } from '@meshsdk/core';
+import { cst, applyParamsToScript, resolveScriptHash, resolveDataHash, deserializeDatum, deserializeAddress, serializeAddressObj, pubKeyAddress, networkConfig, TxBuilder, spend, mint, output, referenceInput, guard, validity, type BuiltTx, type Data, type NetworkInput, type TxWallet, type UTxO, toMeshUtxo } from '@meshsdk/core';
 import { launchParts } from '@contracts-library/meshjs';
 import { bundledBlueprint, findValidator, type Blueprint, type GiftCardProvider, type SettingsRef } from '../contract.js';
 import { settingsScriptFor, settingsRefFor, type SettingsDeployment } from '../settings.js';
@@ -11,7 +11,11 @@ export type Script = {code: string; version: 'V3'};
 export type Value = Record<string,bigint>;
 export type State<T> = {utxo: UTxO; datum: T};
 export type Scripts = {merchant: Script; treasury: Script; payment: Script; merchantPolicy: string; treasuryHash: string; paymentPolicy: string; merchantAddress: string; treasuryAddress: string; paymentAddress: string};
-const script = (code: string): Script => ({code,version:'V3'});
+// Use the same CBOR representation as MeshJS transaction parts.
+const script = (code: string): Script => ({
+  code: cst.normalizePlutusScript(code, 'DoubleCBOR'),
+  version: 'V3',
+});
 const unit = (policy: string, marker: string) => hex(policy,28)+hex(marker,32);
 const sameAsset = (a: Asset,b: Asset) => assetUnit(a)===assetUnit(b);
 const valueOf = (u: UTxO): Value => Object.fromEntries(u.output.amount.map(a=>[a.unit,BigInt(a.quantity)]));
@@ -106,13 +110,13 @@ export class MerchantProtocol {
   private stateOutput(i: Intent) { return output({address:this.scripts.paymentAddress,value:intentValue(this.scripts.paymentPolicy,i),datum:{type:'inline',data:intentData(i)},label:'intent'}); }
   private payout(t: Terms,key: string,quantity: bigint,label:string) { return output({address:payout(key,this.input.network),value:{[assetUnit(t.asset)]:quantity},label}); }
   private reserve(t: Terms) { return output({address:payout(t.reserveKey,this.input.network),value:reserveValue(t),label:'reserve'}); }
-  private burn(t: Terms) { return mint.plutus({script:this.scripts.payment,assets:{[t.marker]:-1n},redeemer:{data:redeemer.burn(t.marker)}}); }
+  private burn(t: Terms) { return mint.plutus({script:this.scripts.payment,policyId:this.scripts.paymentPolicy,assets:{[t.marker]:-1n},redeemer:{data:redeemer.burn(t.marker)}}); }
   async createAccount(seed: UTxO,asset: Asset,root: Root,keys: readonly string[],ada: bigint): Promise<{built: BuiltTx; datum: Account}> {
     const s=this.scripts; invariant(asset.policy!==s.merchantPolicy,'Invalid settlement asset');
     const ref:Seed=seed.input; const datum:Account={marker:markerName(ref),asset,root,revision:0n};
     const built=await this.builder.build([
       spend.pubKey({utxo:seed}),...this.requireKeys(root,keys),
-      mint.plutus({script:s.merchant,assets:{[datum.marker]:1n},redeemer:{data:tx=>redeemer.create(ref,tx.output('anchor'))}}),
+      mint.plutus({script:s.merchant,policyId:s.merchantPolicy,assets:{[datum.marker]:1n},redeemer:{data:tx=>redeemer.create(ref,tx.output('anchor'))}}),
       output({address:s.merchantAddress,value:{lovelace:bounded(ada),[unit(s.merchantPolicy,datum.marker)]:1n},datum:{type:'inline',data:accountData(datum)},label:'anchor'}),
     ],{payer:this.input.wallet}); return {built,datum};
   }
@@ -126,7 +130,7 @@ export class MerchantProtocol {
     this.checkAnchor(a); const f=this.checkSettings(settings); const ref:Seed=seed.input;
     const t:Terms={...params,marker:markerName(ref),merchant:a.datum.marker,asset:a.datum.asset,feeBps:f.rate,feeKey:f.key};
     const datum:Intent={terms:t,customer:null}; intentData(datum);
-    const built=await this.builder.build([spend.pubKey({utxo:seed}),referenceInput({utxo:a.utxo}),referenceInput({utxo:settings}),...this.requireKeys(a.datum.root,keys),window(w,t.expiresAt),mint.plutus({script:this.scripts.payment,assets:{[t.marker]:1n},redeemer:{data:tx=>redeemer.issue(ref,tx.output('intent'))}}),this.stateOutput(datum)],{payer:this.input.wallet});return {built,datum};
+    const built=await this.builder.build([spend.pubKey({utxo:seed}),referenceInput({utxo:a.utxo}),referenceInput({utxo:settings}),...this.requireKeys(a.datum.root,keys),window(w,t.expiresAt),mint.plutus({script:this.scripts.payment,policyId:this.scripts.paymentPolicy,assets:{[t.marker]:1n},redeemer:{data:tx=>redeemer.issue(ref,tx.output('intent'))}}),this.stateOutput(datum)],{payer:this.input.wallet});return {built,datum};
   }
   async fund(i: State<Intent>,settings: UTxO,customer: string,w: Window): Promise<{built: BuiltTx;datum: Intent}> {
     this.checkIntent(i); this.checkSettings(settings); invariant(i.datum.customer===null,'Intent not open');

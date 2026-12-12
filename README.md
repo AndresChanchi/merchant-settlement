@@ -193,3 +193,27 @@ transactions before continuing. Never enter wallet words in this application.
 Loopback defaults to public Koios. The local actor funding shortcut needs
 the local Demeter option. Public static hosts must use an accessible
 CORS-enabled provider. [Provider constraints](spec/preprod.md).
+
+## Reproducible Preprod deployment
+
+Single MS-TEST example. Quantities are integer test units. The generated gift card is a separate scaffold.
+
+| Component | Policy or script hash | Script address |
+|---|---|---|
+| ContractsLibrary Settings | `79a27b3a483c70b4d816f9ed1fcbe7a7fb5be1c0ea4bd4a16e06bada` | `addr_test1wpu6y7e6fq78pdxczmu7687tu7nlkklpcr4yh49pdcrt4ks5tt75w` |
+| Merchant | `f44b778f0d4bbf772dd8273d9801d1c8a20f1f62147f4a1143b2f67c` | `addr_test1wr6ykau0p49m7aedmqnnmxqp68y2yrclvg287js3gwe0vlqln7zq8` |
+| Payment | `9dc2c4ecfe825daaed9546b50bf2e5c8bd0ce181a9ddd6646ea2d076` | `addr_test1wzwu938vl6p9m2hdj4rt2zljuhyt6r8psx5am4nyd63dqashlndem` |
+| Treasury | `3062c48baaab1955dad34ed771315973adf0906435ab54325ced8554` | `addr_test1wqcx93yt4243j4w66d8dwuf3t9e6muysvs66k4pjtnkc24quykp2e` |
+
+Test asset unit: `54fb98cb4bd0c05eb8eabf130ac9fe5ad52c3af1f027218974cb9d9f4d532d54455354`.
+
+| Step | Transaction | Network fee (lovelace) |
+|---|---|---:|
+| settings | [bad2edd16a2186cd0281a8b350f3ef2c2784e0901379c1258751d0cf6b27476a](https://preprod.cardanoscan.io/transaction/bad2edd16a2186cd0281a8b350f3ef2c2784e0901379c1258751d0cf6b27476a) | 311689 |
+| merchant | [06e921aa8faa566a24234a89a75e0c1784cb7488e36fffc653da6b10add9fe11](https://preprod.cardanoscan.io/transaction/06e921aa8faa566a24234a89a75e0c1784cb7488e36fffc653da6b10add9fe11) | 338464 |
+| issue | [ae73842db3c5ceea0ff33b936dc0add942089c5d6c15156170ba067cc5bffbc0](https://preprod.cardanoscan.io/transaction/ae73842db3c5ceea0ff33b936dc0add942089c5d6c15156170ba067cc5bffbc0) | 589820 |
+| fund | [a3c71f3801334f6457f2eb907964642282a8d61bf23ad20abf4f273341443cc5](https://preprod.cardanoscan.io/transaction/a3c71f3801334f6457f2eb907964642282a8d61bf23ad20abf4f273341443cc5) | 582317 |
+| settle | [4e6e63e049c7ec9be09d8e1eac30b7a4df53b701025a8aae1c5a8ba3b060b49b](https://preprod.cardanoscan.io/transaction/4e6e63e049c7ec9be09d8e1eac30b7a4df53b701025a8aae1c5a8ba3b060b49b) | 623886 |
+| withdraw | [af1a87f3b4f0f42911b1f8326060c2e3f9840fba179255370078379cc9d91650](https://preprod.cardanoscan.io/transaction/af1a87f3b4f0f42911b1f8326060c2e3f9840fba179255370078379cc9d91650) | 364760 |
+
+Run `mise exec -- just verify-preprod` for a fresh read. The four checkout operations moved 10,000 units, with 100 to the fee key and 9,900 withdrawn after settlement. The reserve of 6 tADA returned separately. Network fees exclude asset creation and other wallet preparation. The fee recipient and withdrawal key coincide in this example. The provider remains a trust assumption.

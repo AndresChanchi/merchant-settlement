@@ -24,3 +24,11 @@
 @layer components{@media(max-width:760px){.role-grid .role-card{grid-template-columns:2.5rem minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;text-align:left;gap:.2rem .75rem}}}
 
 @layer components{.statusbar{position:static;margin:1rem 0;max-width:none;box-shadow:none}body:is([data-view=overview],[data-view=journey]) .statusbar{display:none!important}}
+
+#receipts .steps{display:flex;gap:.35rem;flex-wrap:wrap;margin:1rem 0}
+#receipts [aria-pressed=true]{background:var(--signal);color:var(--paper)}
+#receipts article{padding:1rem;background:var(--soft);margin:1rem 0;border-radius:.65rem}
+#receipts a,#receipts output{font: .9rem var(--mono);overflow-wrap:anywhere}
+#receipts details{margin-top:1.2rem}
+#receipts summary{cursor:pointer}
+#receipts label,#receipts output{display:block;margin-top:.75rem}

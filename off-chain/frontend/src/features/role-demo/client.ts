@@ -1,3 +1,4 @@
+import {replay} from './receipt';
 import { t, type TranslationKey } from '../../shared/i18n';
 import { showView } from '../../app/view';
 const get=(id:string)=>document.getElementById(id)!;
@@ -13,9 +14,9 @@ const set=(id:string,value:string)=>get(id).textContent=value;
 const btn=(id:string,disabled:boolean,visible=true)=>{const b=get(id) as HTMLButtonElement;b.disabled=disabled;b.hidden=!visible;};
 function render(){
  const active=!!s?.role&&s.next.kind!=='complete';const role=s?.role??selected;
- for(const b of document.querySelectorAll<HTMLButtonElement>('[data-demo-role]')){b.disabled=request||!!s?.working||!!s?.pending||active||!s?.ready||(s?.runs??0)>=3;}
+ for(const b of document.querySelectorAll<HTMLButtonElement>('[data-demo-role]')){b.disabled=request||!!s?.working||!!s?.pending||active;}
  get('resume-journey').hidden=!active;
- set('role-demo-availability',!local||offline?t('roleUnavailable'):!s?.ready?t('rolePreparing'):active?t('roleResume'):s.runs>=3?t('roleLimit'):t('roleAvailable'));
+ set('role-demo-availability',!s?.ready||s.runs>=3?t('roleUnavailable'):offline?t('rolePreparing'):active?t('roleResume'):s.runs>=3?t('roleLimit'):t('roleAvailable'));
  set('role-journey-heading',role?t(roleText[role]):t('roleChoose'));
  const n=s?.next;const stage=s?.step??0;get('role-timeline').dataset.stage=String(Math.min(stage,3));get('role-timeline').dataset.working=String(!!s?.working);
  for(const [i,action] of steps.entries()) {const el=get('journey-'+action);el.dataset.state=i<stage?'done':i===stage?'active':'waiting';if(i===stage)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');}
@@ -27,10 +28,10 @@ function render(){
  set('role-operator-status',s?JSON.stringify({ready:s.ready,working:s.working,pending:s.pending,round:s.runs,fault:s.fault,stage:s.next},null,2):t('roleUnavailable'));
  btn('prepare-demo-actors',request||!!s?.working||!!s?.pending||!s||s.ready);btn('reconcile-demo-actors',request||!!s?.working,!!s?.pending);
 }
-async function refresh(){if(!local||request||refreshing)return;refreshing=true;try{const res=await fetch('/api/role-demo/status',{cache:'no-store'});if(!res.ok)throw Error('Runner unavailable');const candidate=await res.json() as Snapshot;if(candidate.network!=='preprod'||!Array.isArray(candidate.history))throw Error('Invalid runner state');s=candidate;offline=false;}catch{offline=true;s=undefined;}finally{refreshing=false;}render();}
+async function refresh(){if(!local||request||refreshing||offline)return;refreshing=true;try{const res=await fetch('/api/role-demo/status',{cache:'no-store'});if(!res.ok)throw Error('Runner unavailable');const candidate=await res.json() as Snapshot;if(candidate.network!=='preprod'||!Array.isArray(candidate.history))throw Error('Invalid runner state');s=candidate;offline=false;}catch{offline=true;s=undefined;}finally{refreshing=false;}render();}
 async function command(command:string,role?:Role){if(!local||request)return;request=true;render();try{const res=await fetch('/api/role-demo/command',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({command,role})});if(!res.ok)throw Error('Runner rejected operation');s=await res.json() as Snapshot;offline=false;}catch{set('journey-help',t('roleErrorHelp'));}finally{request=false;await refresh();}}
 export function bindRoleDemo(){
- for(const b of document.querySelectorAll<HTMLButtonElement>('[data-demo-role]'))b.addEventListener('click',()=>{selected=b.dataset.demoRole as Role;showView('journey');render();void command('start',selected);});
+ for(const b of document.querySelectorAll<HTMLButtonElement>('[data-demo-role]'))b.addEventListener('click',()=>{selected=b.dataset.demoRole as Role;if(!s?.ready||s.runs>=3){replay(selected);return;}showView('journey');render();void command('start',selected);});
  get('resume-journey').addEventListener('click',()=>{showView('journey');render();});
  get('journey-continue').addEventListener('click',()=>void command('continue'));
  get('journey-reconcile').addEventListener('click',()=>void command('reconcile'));

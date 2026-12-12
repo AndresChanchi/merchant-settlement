@@ -82,3 +82,12 @@ alone does not change the merchant authority if its original key remains under
 the same wallet. AccountChange stops the operation and clears the session;
 there is no automatic retry of signing or submission. If Eternl repeatedly
 reports AccountChange, check its active and forced dApp account settings.
+
+### Static and local modes
+
+The default loopback option uses the keyless Preprod Koios relay. Demeter
+configuration above is optional unless using the actor funding shortcut.
+Start the optional runner before opening the page, or reload after starting
+it. An unavailable runner leaves the recorded MS-TEST receipts accessible.
+The static bundle has no relay. A credential typed into a static page is
+visible to that browser. Do not use an operator secret on a public host.

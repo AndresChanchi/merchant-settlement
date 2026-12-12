@@ -69,3 +69,6 @@ frontend: build-frontend
 
 test-roles:
     node --test off-chain/scripts/role-demo/*.test.mjs
+
+verify-preprod: build
+    cd off-chain && node scripts/verify-preprod.mjs

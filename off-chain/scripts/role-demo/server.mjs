@@ -7,6 +7,7 @@ import { MerchantProtocol, launchPaymentSettings } from '../../dist/merchant/pro
 import { assetUnit, invariant } from '../../dist/merchant/abi.js';
 import { chainTime } from '../../dist/settings.js';
 import { nextAction, choose, advance, roles } from './flow.mjs';
+import {plan,allowFee} from './policy.mjs';
 import {seal,unseal} from './vault.mjs';
 const keyFile=fileURLToPath(new URL('../../.role-demo.local',import.meta.url));
 const stateFile=fileURLToPath(new URL('../../.role-demo-state.local',import.meta.url));
@@ -23,8 +24,7 @@ import {PreprodKoios} from '../../dist/merchant/preprod.js';
 invariant(!key||/^[A-Za-z0-9_-]+$/.test(key),'Configure DEMETER_API_KEY in frontend/.env.local');
 process.on('uncaughtException',()=>{console.error('Demo startup stopped; verify Preprod provider, configuration and local lock.');process.exit(1);});
 const provider=key?new BlockfrostProvider(`https://${key}.cardano-preprod.blockfrost-m1.dmtr.host/api/v0`):new PreprodKoios();
-const genesis=await provider.get('genesis');invariant(Number(genesis.network_magic)===1,'Preprod only');
-const command=process.argv[2];invariant(['init','serve','prepare','reconcile'].includes(command),'Use init, prepare, serve or reconcile');
+const command=process.argv[2];invariant(['init','serve','prepare','reconcile','inspect','sweep'].includes(command),'Use init, prepare, serve, inspect, sweep or reconcile');
 // An exclusive lock protects the local shared state and prevents parallel writers.
 let fd;try{fd=openSync(lockFile,'wx',0o600);writeFileSync(fd,String(process.pid));}catch{throw new Error('Demo locked: another runner may be active; inspect the lock PID before removing it');}
 const unlock=()=>{try{closeSync(fd);unlinkSync(lockFile);}catch{}};
@@ -42,6 +42,7 @@ invariant(new Set(roles.map(r=>actors[r].key)).size===3,'Actors must be distinct
 const addresses=Object.fromEntries(roles.map(r=>[r,actors[r].address]));
 const funding=roles.flatMap(r=>(r==='merchant'?[30,15,5]:[10,5,5]).map(ada=>({role:r,address:actors[r].address,ada})));
 if(command==='init'){console.log(JSON.stringify({network,addresses,funding},null,2));process.exit(0);}
+const genesis=await provider.get('genesis');invariant(Number(genesis.network_magic)===1,'Preprod only');
 let state=existsSync(stateFile)?decode(readFileSync(stateFile,'utf8')):{network,addresses,step:0,runs:0,history:[]};
 invariant(state.network===network&&roles.every(r=>state.addresses[r]===addresses[r]),'Actor journal mismatch');
 function save(next){write(stateFile,next);state=next;}
@@ -51,7 +52,7 @@ function snapshot(){return {network,addresses,funding,ready:!!state.settings&&!!
 const exact=async(address,unit,n,txId)=>{const xs=(await provider.fetchAddressUTxOs(address,unit)).filter(x=>qty(x,unit)===n&&(!txId||x.input.txHash===txId));invariant(xs.length===1,'Expected one live matching output');return xs[0];};
 async function seed(actor){const reserved=new Set((await actor.wallet.getCollateral()).map(u=>`${u.input.txHash}#${u.input.outputIndex}`));const u=(await actor.wallet.getUtxos()).find(x=>x.output.amount.length===1&&qty(x,'lovelace')>=10_000_000n&&!reserved.has(`${x.input.txHash}#${x.input.outputIndex}`));invariant(u,'Need funded non-collateral ADA-only seed');return u;}
 async function reconcile(){const p=state.pending;if(!p)return;message=`Checking ${p.action}`;for(let i=0;i<25;i++){let detail,outputs;try{detail=await provider.get(`txs/${p.txId}`);outputs=await provider.fetchUTxOs(p.txId);}catch{await sleep(4000);continue;}if(detail?.valid_contract===false)throw new Error('Ledger reports failed script execution; pending retained');if(detail?.valid_contract===true&&detail?.hash===p.txId&&outputs.length){for(const x of p.expected){if(x.absent){invariant(outputs.every(u=>qty(u,x.unit)===0n),'Terminal marker survived');continue;}const matches=outputs.filter(u=>u.output.address===x.address&&qty(u,x.unit)===BigInt(x.quantity)&&(x.unit!=='lovelace'||u.output.amount.length===1));invariant(matches.length===1,'Confirmed transaction output postcondition failed');}save(p.next);message=`Confirmed ${p.action}`;return;}await sleep(4000);}throw new Error('Inclusion unknown; use Reconcile, never repeat the transaction');}
-async function send(b,action,changes,expected=[]){invariant(!state.pending,'Reconcile pending first');const fee=BigInt(b.fee);invariant(fee>0n&&fee<=2_000_000n,'Fee outside demo cap');message=`Signing ${action} with demo actor`;await b.sign({partial:false});const next={...state,...changes,history:[...state.history,{action,role:state.role??'setup',round:state.runs,txId:b.txHash,feeLovelace:String(fee),unsignedBytes:b.tx.length/2}]};delete next.pending;save({...state,pending:{action,txId:b.txHash,next,expected}});message=`Submitting ${action}`;await b.submit();await reconcile();}
+async function send(b,action,changes,expected=[]){invariant(!state.pending,'Reconcile pending first');const fee=BigInt(b.fee);allowFee(state.history,fee);message=`Signing ${action} with demo actor`;await b.sign({partial:false});const next={...state,...changes,history:[...state.history,{action,role:state.role??'setup',round:state.runs,txId:b.txHash,feeLovelace:String(fee),unsignedBytes:b.tx.length/2}]};delete next.pending;save({...state,pending:{action,txId:b.txHash,next,expected}});message=`Submitting ${action}`;await b.submit();await reconcile();}
 const merchant=actors.merchant,customer=actors.customer,relayer=actors.relayer;
 const protocol=actor=>new MerchantProtocol({network,provider,wallet:actor.wallet,settings:state.settings});
 const anchor=async p=>({datum:state.account,utxo:await exact(p.scripts.merchantAddress,p.scripts.merchantPolicy+state.account.marker,1n)});
@@ -74,8 +75,30 @@ async function perform(action){message=`Building ${action}`;
 }
 async function prepare(){invariant(!state.pending,'Reconcile pending first');if(!state.settings){for(const role of roles){const xs=await actors[role].wallet.getUtxos();const pure=xs.filter(u=>u.output.amount.length===1&&qty(u,'lovelace')>=5_000_000n);invariant(pure.length>=2&&pure.reduce((a,u)=>a+qty(u,'lovelace'),0n)>=BigInt(role==='merchant'?40:15)*1_000_000n,`Fund ${role} with separate ADA-only outputs first`);}}while(nextAction(state).kind==='prepare')await perform(nextAction(state).action);}
 async function drive(){while(nextAction(state).kind==='auto')await perform(nextAction(state).action);}
-async function execute(cmd,role){if(cmd==='prepare'){await prepare();return;}if(cmd==='reconcile'){await reconcile();await drive();return;}invariant(!state.pending,'Reconcile pending first');if(cmd==='start'){save(choose(state,role));await drive();return;}if(cmd==='continue'){const n=nextAction(state);invariant(n.kind==='human','No user action available');await perform(n.action);await drive();return;}if(cmd==='resume'){await drive();return;}throw new Error('Unknown command');}
+async function execute(cmd,role){if(cmd==='prepare'){await prepare();return;}if(cmd==='reconcile'){await reconcile();return;}invariant(!state.pending,'Reconcile pending first');if(cmd==='start'){save(choose(state,role));await drive();return;}if(cmd==='continue'){const n=nextAction(state);invariant(n.kind==='human','No user action available');await perform(n.action);await drive();return;}if(cmd==='resume'){await drive();return;}throw new Error('Unknown command');}
 async function job(cmd,role){working=true;fault='';try{await execute(cmd,role);}catch(e){fault=err(e);console.error('DEMO_STOP',fault);}finally{working=false;message='';}}
-if(command==='prepare'||command==='reconcile'){await job(command);console.log(publicJson(snapshot()));process.exitCode=fault?1:0;process.exit();}
+if(command==='inspect'||command==='sweep'){
+  const now=await chainTime(provider);
+  const action=plan(state,now);
+  console.log(publicJson({network,action,now,pending:state.pending?.txId??null}));
+  if(command==='sweep'&&['settle','cancel','refund'].includes(action)){
+    const r=protocol(relayer),i=await intent(r),t=i.datum.terms;
+    invariant(t.merchant===state.account.marker&&assetUnit(t.asset)===assetUnit(state.asset)
+      &&t.reserveKey===merchant.key&&t.feeKey===merchant.key&&t.reserveAda===6000000n
+      &&(i.datum.customer===null||i.datum.customer===customer.key),'Unexpected demo parties');
+    if(action==='settle')await perform('settle');
+    else{
+      const window={from:Number(t.expiresAt),until:now+180000};
+      const built=action==='cancel'?await r.cancel(i,window):await r.refund(i,window);
+      const expected=[expectation(pay(t.reserveKey),'lovelace',t.reserveAda),
+        {absent:true,unit:r.scripts.paymentPolicy+t.marker}];
+      if(action==='refund')expected.push(expectation(pay(customer.key),assetUnit(t.asset),t.gross));
+      await send(built,action,{step:4,phase:action==='refund'?'refunded':'cancelled'},expected);
+    }
+    console.log(publicJson({step:state.step,txId:state.history.at(-1)?.txId,phase:state.phase}));
+  }
+  process.exit(0);
+}
+if(command==='prepare'||command==='reconcile'){await job(command);console.log(publicJson(snapshot()));process.exit(fault?1:0);}
 const origin='http://127.0.0.1:5173';const server=createServer(async(req,res)=>{const reply=(n,value)=>{res.writeHead(n,{'content-type':'application/json','cache-control':'no-store','x-content-type-options':'nosniff'});res.end(publicJson(value));};try{if(req.method==='GET'&&req.url==='/status'){reply(200,snapshot());return;}if(req.method!=='POST'||req.url!=='/command'){reply(404,{error:'Not found'});return;}if(req.headers.origin!==origin||!req.headers['content-type']?.startsWith('application/json')){reply(403,{error:'Local application only'});return;}let body='';for await(const c of req){body+=c;if(body.length>512){reply(413,{error:'Request too large'});return;}}const data=JSON.parse(body);if(working){reply(409,{error:'A demo operation is running'});return;}if(!['start','continue','reconcile','resume','prepare'].includes(data.command)){reply(400,{error:'Unsupported command'});return;}if(data.command==='start'&&(!roles.includes(data.role)||!['choose','complete'].includes(nextAction(state).kind)||state.runs>=3)){reply(409,{error:'Finish or reconcile the current journey; maximum three rounds'});return;}void job(data.command,data.role);reply(202,snapshot());}catch(e){reply(400,{error:err(e)});}});
 server.listen(5174,'127.0.0.1',()=>console.log('Role demo ready on loopback :5174'));

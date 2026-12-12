@@ -24,3 +24,12 @@ and recomputes datums and addresses. A separate wallet review authorizes
 funding. Refresh only advances a live invoice with identical terms and the
 same merchant key. A missing UTxO is inconclusive, including after a third
 party settles. Keep the journal and check the terminal transaction.
+
+## Managed demo budget
+
+Only the local actor journal supports sweep. Eligibility requires a known
+round, phase, amount, fee rate and actor set. A pending hash stops signing.
+The journal allows three rounds and at most 15 recorded transactions, each
+with a network fee of at most 2 tADA. Ledger deposits, minimum ADA outputs
+and collateral are separate. Journal deletion or tampering invalidates
+these local limits. The policy is a test harness, not a custody boundary.

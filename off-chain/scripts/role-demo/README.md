@@ -12,7 +12,7 @@ From repository root, first build and run the pure state machine tests:
 ```
 mise exec -- just build
 mise exec -- node --test off-chain/scripts/role-demo/*.test.mjs
-( cd off-chain; read -rsp 'Demo vault passphrase: ' DEMO_WALLET_PASSWORD; printf '\n'; export DEMO_WALLET_PASSWORD; mise exec -- node --env-file=frontend/.env.local scripts/role-demo/server.mjs init )
+( cd off-chain; read -rsp 'Demo vault passphrase: ' DEMO_WALLET_PASSWORD; printf '\n'; export DEMO_WALLET_PASSWORD; mise exec -- node --env-file-if-exists=frontend/.env.local scripts/role-demo/server.mjs init )
 ```
 
 The init command generates dedicated mnemonic wallets once, prints public
@@ -24,7 +24,7 @@ while funds remain or a transaction is pending. Neither file belongs in Git.
 Start the runner in one terminal:
 
 ```
-( cd off-chain; read -rsp 'Demo vault passphrase: ' DEMO_WALLET_PASSWORD; printf '\n'; export DEMO_WALLET_PASSWORD; mise exec -- node --env-file=frontend/.env.local scripts/role-demo/server.mjs serve )
+( cd off-chain; read -rsp 'Demo vault passphrase: ' DEMO_WALLET_PASSWORD; printf '\n'; export DEMO_WALLET_PASSWORD; mise exec -- node --env-file-if-exists=frontend/.env.local scripts/role-demo/server.mjs serve )
 ```
 
 Start `mise exec -- just frontend` from repository root in another terminal.
@@ -48,3 +48,20 @@ no arbitrary tx signing or mint APIs. No public service authentication or
 multi-tenant isolation is provided. This is an operator-funded demo, not
 production delegation or transaction sponsorship. Public Irys release requires
 an independently deployed and tested execution service or Lit capability.
+
+## Bounded automation
+
+Use `inspect` to read the next eligible action and `sweep` to perform at most
+one eligible action on the local actor journal. Stop the server first. These
+commands share its lock and require the vault password. With no Demeter
+key the runner reads public Koios. Wait for indexing before continuing.
+The runner can settle a funded invoice with over 60 seconds left. Once
+expired it can refund the customer or cancel an open order. It cannot infer
+success from absence. Use reconcile for pending work. Reconciliation no
+longer drives new signatures. Run Resume separately when appropriate.
+
+Only dedicated Preprod demonstration actors are supported. The local
+process unlocks all three keys. Its HTTP controls are loopback-only, with
+an exact Origin check on commands. Any trusted script on that origin can
+control the test actors. Do not expose these ports, run in shared profiles,
+or use production keys. No hosted scheduler or remote attestation is supplied.

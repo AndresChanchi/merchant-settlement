@@ -1,3 +1,5 @@
+import {social} from '../access/access';
+import {payer} from '../access/payer.mjs';
 import {readWallet,accountChanged,type WalletSession} from '../../shared/wallet-session';
 import {recoverWorkspace,verifySettings} from '../deployment/recovery';
 import {journal,current,save,type Entry,type Manifest} from '../deployment/journal';
@@ -30,7 +32,18 @@ function initProvider(){
   if(providerIdentity!==endpoint){provider=new BlockfrostProvider(endpoint);providerIdentity=endpoint;}
 }
 const network='preprod' as const;
-let wallet:BrowserWallet|undefined;
+let wallet:WalletSession['wallet']|undefined;
+type Social=NonNullable<ReturnType<typeof social>>;
+let principal:Social|undefined;
+async function readSocial(k:Social):Promise<WalletSession>{
+  const utxos=await provider.fetchAddressUTxOs(k.address);
+  invariant(utxos.length>0&&utxos.every(u=>u.output.address===k.address),'Fund the Google account on Preprod first');
+  const collateral=utxos.filter(u=>u.output.amount.length===1&&qty(u,'lovelace')===5000000n).slice(0,1);
+  const wallet=payer(k,utxos,collateral,()=>social()===k&&principal===k);
+  return {wallet,key:k.hash,keys:new Set([k.hash]),address:k.address,utxos,collateral,reward:''};
+}
+window.addEventListener('merchant-logout',()=>{if(principal){clearWallet();render()}});
+
 let connectedKey='';
 let connectedAddress='';
 let busy=false;
@@ -39,7 +52,7 @@ const display=(v:unknown)=>JSON.stringify(v,(_,x)=>typeof x==='bigint'?x.toStrin
 const sleep=(ms:number)=>new Promise<void>(r=>setTimeout(r,ms));
 let observedTime:number|undefined;
 function render(){const c=current().customerAddress;renderView({connected:!!wallet,key:connectedKey,busy,chainTime:observedTime,address:connectedAddress,balance:session?.utxos.reduce((n,u)=>n+qty(u,'lovelace'),0n),customerKey:c?deserializeAddress(c).pubKeyHash:undefined});}
-function clearWallet(){session=undefined;wallet=undefined;connectedAddress='';connectedKey='';element('wallet').textContent='';}
+function clearWallet(){principal=undefined;session=undefined;wallet=undefined;connectedAddress='';connectedKey='';element('wallet').textContent='';}
 function adopt(s:WalletSession){session=s;wallet=s.wallet;connectedKey=s.key;connectedAddress=s.address;element('wallet').textContent=display({address:s.address,paymentKeyHash:s.key,tAdaLovelace:s.utxos.reduce((n,u)=>n+qty(u,'lovelace'),0n),utxos:s.utxos.length,collateral:s.collateral.length});}
 function preferredKeys(){const m=current();return [m.merchantKey,m.customerAddress?deserializeAddress(m.customerAddress).pubKeyHash:undefined].filter((k):k is string=>!!k);}
 async function preprod(){
@@ -48,18 +61,18 @@ async function preprod(){
 }
 async function verifyWalletNetwork(fresh:WalletSession){const sample=fresh.utxos[0];invariant(sample,'Wallet has no UTxOs');const xs=await provider.fetchAddressUTxOs(sample.output.address);invariant(xs.some(x=>x.input.txHash===sample.input.txHash&&x.input.outputIndex===sample.input.outputIndex),'No matching wallet UTxO on Preprod');}
 async function connected(){
-  invariant(session,'Connect Eternl first');initProvider();await preprod();
+  invariant(session,'Connect your Preprod account first');initProvider();await preprod();
   note('info','Refreshing authorized wallet session');
-  const fresh=await readWallet(preferredKeys(),session);
+  const fresh=principal?await readSocial(principal):await readWallet(preferredKeys(),session);
   await verifyWalletNetwork(fresh);
   adopt(fresh);observedTime=await chainTime(provider);
   note('info',`Wallet session verified: ${connectedKey}`);
   return fresh.wallet;
 }
 function onlyMerchant(){invariant(connectedKey===current().merchantKey,'Connect the merchant wallet');}
-function protocol(w:BrowserWallet){const settings=current().settings;invariant(settings,'Launch Settings first');return new MerchantProtocol({provider,network,wallet:w,settings});}
+function protocol(w:WalletSession['wallet']){const settings=current().settings;invariant(settings,'Launch Settings first');return new MerchantProtocol({provider,network,wallet:w,settings});}
 const qty=(u:UTxO,unit:string)=>BigInt(u.output.amount.find(x=>x.unit===unit)?.quantity??'0');
-async function seed(w:BrowserWallet){
+async function seed(w:WalletSession['wallet']){
   const collateral=await w.getCollateral();
   const reserved=new Set(collateral.map(x=>`${x.input.txHash}#${x.input.outputIndex}`));
   const utxos=await w.getUtxos();
@@ -97,7 +110,7 @@ async function send(b:BuiltTx,action:string,changes:Partial<Manifest>){
   const summary=display({action,txId:b.txHash,feeLovelace:entry.feeLovelace,outputs:b.outputs,collateral:b.collateral});
   note('info',`Built ${action}: ${b.txHash}; fee ${b.fee} lovelace; unsigned bytes ${entry.unsignedBytes}`);
   if(!await reviewTransaction(summary)){status(t('reviewCancelled'));return;}
-  status(t('signing'));await b.sign({partial:false});
+  status(t('signing'));wallet?.approve?.(b.txHash);await b.sign({partial:false});
   const next:Manifest={...current(),...changes,history:[...current().history,entry]};
   save({confirmed:current(),pending:{next,txId:b.txHash}});render();
   status(`${t('submitting')} ${b.txHash}`);
@@ -106,9 +119,17 @@ async function send(b:BuiltTx,action:string,changes:Partial<Manifest>){
 const actions:Record<string,()=>Promise<void>|void>={};
 function run(id:string,f:()=>Promise<void>|void){actions[id]=f;}
 export async function dispatch(id:string){
-  if(busy||!actions[id])return;if(journal.pending&&!['connect','disconnect','reconcile','export','check-chain'].includes(id)){note('warning',t('pendingNext'));return;}busy=true;render();uiStatus(`${t('busy')} ${id}`);note('info',`Action: ${id}`);
+  if(busy||!actions[id])return;if(journal.pending&&!['connect','social','disconnect','reconcile','export','check-chain'].includes(id)){note('warning',t('pendingNext'));return;}busy=true;render();uiStatus(`${t('busy')} ${id}`);note('info',`Action: ${id}`);
   try{await actions[id]();}catch(e){const message=safeError(e);note('error',message);if(accountChanged(e)){clearWallet();uiStatus(t('accountChanged'),true);}else uiStatus(`${t('rejected')} ${message}`,true);}finally{busy=false;render();}
 }
+run('social',async()=>{
+  const k=social();invariant(k,'Sign in with Google first');
+  clearWallet();initProvider();await preprod();
+  const fresh=await readSocial(k);await verifyWalletNetwork(fresh);
+  if(current().settings)await verifySettings(provider,current().settings!);
+  observedTime=await chainTime(provider);invariant(social()===k,'Session expired');
+  principal=k;adopt(fresh);element('statusbar').hidden=!journal.pending;
+});
 run('connect',async()=>{
   clearWallet();initProvider();await preprod();note('info','Opening Eternl session');
   const fresh=await readWallet(preferredKeys());await verifyWalletNetwork(fresh);
@@ -144,7 +165,7 @@ run('cancel',async()=>{const w=await connected();const p=protocol(w);const i=awa
 run('withdraw',async()=>{const w=await connected();onlyMerchant();const p=protocol(w);const a=await anchor(p);const {lot,lotTx}=current();invariant(lot&&lotTx,'No recorded treasury lot');const xs=(await provider.fetchAddressUTxOs(p.scripts.treasuryAddress,assetUnit(lot.asset))).filter(x=>x.input.txHash===lotTx);invariant(xs.length===1,'Expected one unspent settlement lot');await send(await p.withdraw(a,[{datum:lot,utxo:xs[0]!}],[connectedKey],connectedKey),'withdraw',{lot:undefined,lotTx:undefined,lotAmount:undefined});});
 // One operator-approved transaction funds all three isolated demo actors.
 run('fund-demo-actors',async()=>{
-  invariant(location.hostname==='127.0.0.1','Local operator only');
+  invariant(['127.0.0.1','localhost'].includes(location.hostname),'Local operator only');
   const w=await connected();
   const res=await fetch('/api/role-demo/status',{cache:'no-store'});invariant(res.ok,'Start the local demo runner');
   invariant((element('provider-mode') as HTMLSelectElement).value==='local','Actor funding requires local Demeter address history checks');

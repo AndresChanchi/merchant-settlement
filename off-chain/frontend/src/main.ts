@@ -1,4 +1,6 @@
 import './app/styles.css';
+import './features/access/access.css';
+import {bindAccess} from './features/access/access';
 import {route,share} from './features/settlement/share';
 import {bindRoleDemo} from './features/role-demo/client';
 import {applyLanguage,setLanguage,t} from './shared/i18n';
@@ -13,7 +15,7 @@ const mode=element('provider-mode') as HTMLSelectElement;
 const publicEndpoint=import.meta.env.VITE_PUBLIC_PREPROD_ENDPOINT?.trim();
 (mode.querySelector('option[value=local]') as HTMLOptionElement).disabled=!local;
 (mode.querySelector('option[value=public]') as HTMLOptionElement).disabled=!publicEndpoint;
-const loopback=location.origin==='http://127.0.0.1:5173';
+const loopback=['http://localhost:5173','http://127.0.0.1:5173'].includes(location.origin);
 (mode.querySelector('option[value=koios]') as HTMLOptionElement).disabled=!loopback;
 mode.value=loopback?'koios':local?'local':publicEndpoint?'public':'demeter';
 function modeUI(){element('provider-secret').hidden=!['demeter','blockfrost'].includes(mode.value);}
@@ -33,4 +35,4 @@ element('review-toggle').addEventListener('click',()=>{const body=element('revie
 function download(name:string,text:string){const url=URL.createObjectURL(new Blob([text],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 element('backup').addEventListener('click',()=>download('merchant-preprod-journal.json',encode(journal)+'\n'));
 const picker=element('journal-file') as HTMLInputElement;element('restore').addEventListener('click',()=>picker.click());picker.addEventListener('change',async()=>{try{const file=picker.files?.[0];if(!file)return;if(file.size>2_000_000)throw new Error('Journal backup too large');restoreJournal(await file.text());note('info','Journal imported; on-chain checks remain required');renderView();}catch(e){note('error',safeError(e));status(safeError(e),true);}finally{picker.value='';}});
-applyLanguage();setThemeLabel();bindDemo();bindRoleDemo();renderView();share();route();note('info',`UI ready; journal confirmed=${journal.confirmed.history.length}; pending=${journal.pending?.txId??'none'}`);
+applyLanguage();setThemeLabel();bindDemo();bindRoleDemo();bindAccess();renderView();share();route();note('info',`UI ready; journal confirmed=${journal.confirmed.history.length}; pending=${journal.pending?.txId??'none'}`);

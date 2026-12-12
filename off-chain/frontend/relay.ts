@@ -1,13 +1,14 @@
 import type {Connect,Plugin} from 'vite';
 import {allowed} from '../src/merchant/routes';
 
-const origin='http://127.0.0.1:5173';
+
 const handler:Connect.NextHandleFunction=async(req,res,next)=>{
   const path=req.url??'';
   if(!path.startsWith('/api/koios/'))return next();
   const stop=(code:number)=>{res.statusCode=code;res.end();};
   res.setHeader('cache-control','no-store');
-  if(req.headers.host!=='127.0.0.1:5173'||(req.headers.origin&&req.headers.origin!==origin)
+  const origin='http://'+req.headers.host;
+  if(!['127.0.0.1:5173','localhost:5173'].includes(req.headers.host??'')||(req.headers.origin&&req.headers.origin!==origin)
     ||(req.method==='POST'&&req.headers.origin!==origin)||!allowed(req.method??'',path))return stop(403);
   try{
     const headers:Record<string,string>={accept:'application/json'};

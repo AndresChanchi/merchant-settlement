@@ -1,5 +1,5 @@
 import {BrowserWallet,deserializeAddress,type UTxO} from '@meshsdk/core';
-export type WalletSession={wallet:BrowserWallet;address:string;key:string;keys:Set<string>;utxos:UTxO[];collateral:UTxO[];reward:string};
+export type WalletSession={wallet:Pick<BrowserWallet,'getChangeAddress'|'getUtxos'|'getCollateral'|'getNetworkId'> & {signTxWitnesses?:(tx:string)=>Promise<string>;approve?:(hash:string)=>void};address:string;key:string;keys:Set<string>;utxos:UTxO[];collateral:UTxO[];reward:string};
 export function accountChanged(error:unknown):boolean{const e=error as {code?:number;info?:string;message?:string}|null;return e?.code===-4||/account.?change|account changed/i.test(typeof error==='string'?error:`${e?.info??''} ${e?.message??''}`);}
 export async function readWallet(preferred:readonly string[]=[],old?:WalletSession):Promise<WalletSession>{
  const wallet=await BrowserWallet.enable('eternl');if(await wallet.getNetworkId()!==0)throw new Error('Enable Preprod testnet in Eternl');

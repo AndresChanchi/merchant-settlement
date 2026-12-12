@@ -8,7 +8,7 @@
       "DOM",
       "DOM.Iterable", "DOM.AsyncIterable"
     ],
-    "strict": true,
+    "allowJs": true, "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
     "types": [

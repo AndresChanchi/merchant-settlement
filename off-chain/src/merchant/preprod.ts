@@ -22,7 +22,7 @@ export {allowed} from './routes.js';
 // Mesh's generic get() has provider-specific route and response semantics.
 export class PreprodKoios extends KoiosProvider {
   constructor(loopback?:string) {
-    invariant(!loopback || loopback==='http://127.0.0.1:5173','Use the loopback application');
+    invariant(!loopback || loopback==='http://localhost:5173'|| loopback==='http://127.0.0.1:5173','Use the loopback application');
     super(loopback ? loopback+'/api/koios' : 'preprod');
   }
   override async get(path:string):Promise<any> {

@@ -1,0 +1,16 @@
+#account-access{background:var(--ink);color:var(--paper);padding:.65rem 1rem;border-radius:2rem;white-space:nowrap}
+.access-dialog{background:var(--paper);color:var(--ink);max-width:min(94vw,32rem);padding:1.5rem;border-radius:1.4rem;border:1px solid var(--line);overflow-wrap:anywhere}
+.access-dialog::backdrop{background:#14232488;backdrop-filter:blur(4px)}
+.access-dialog>*+*,.access-dialog details>*+*,.access-dialog section>*+*{margin-top:1rem}
+.access-dialog h2{font-size:1.65rem;letter-spacing:-.04em}
+.access-dialog p{line-height:1.5}
+.access-dialog summary{cursor:pointer}
+.access-dialog output,.access-dialog code{display:block;overflow-wrap:anywhere;font: .82rem/1.5 monospace}
+#practice-steps{padding:0;list-style:none}
+#practice-steps li{padding:.7rem;border-bottom:1px solid var(--line)}
+#practice-steps [aria-current]{font-weight:700;background:var(--ink);color:var(--paper);border-radius:.6rem}
+#practice-act{white-space:normal;width:100%}
+.practice-controls{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:1rem 0}
+.practice-controls input{width:8rem;padding:.55rem}
+@media(max-width:1150px){.top{grid-template-columns:1fr auto}.top nav{grid-column:1/-1;grid-row:2;flex-wrap:wrap}}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr) auto auto}.top nav{grid-row:3}.top .utilities{display:contents}.top .utilities #account-access{grid-column:1/-1;grid-row:2}.top .utilities :is(#connect,#connected-wallet){grid-row:4;grid-column:1/-1}.utilities .languages{grid-column:3;grid-row:1}.utilities #theme{grid-column:2;grid-row:1}.brand{grid-column:1;grid-row:1}}

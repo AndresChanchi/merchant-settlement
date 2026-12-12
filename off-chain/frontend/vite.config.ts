@@ -7,7 +7,7 @@ const offchain = fileURLToPath(new URL('..', import.meta.url));
 export default defineConfig(({mode}) => {
   const key = (process.env.DEMETER_API_KEY ?? loadEnv(mode, root, '').DEMETER_API_KEY ?? '').trim();
   const proxy:Record<string,ProxyOptions> = {
-    '/api/role-demo': {target:'http://127.0.0.1:5174',changeOrigin:true,rewrite:(path:string)=>path.replace(/^\/api\/role-demo/,'')},
+    ...(process.env.VITE_ROLE_RUNNER==='1'?{'/api/role-demo': {target:'http://127.0.0.1:5174',changeOrigin:true,rewrite:(path:string)=>path.replace(/^\/api\/role-demo/,'')}}:{}),
     '/api/blockfrost': {
       target: 'https://cardano-preprod.blockfrost-m1.dmtr.host',
       changeOrigin: true,

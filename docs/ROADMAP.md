@@ -1,5 +1,19 @@
 # Settlement release path
 
+## December 13 checkpoint
+
+- Verified the Sapphire Testnet deployment, runtime and Ed25519 witness against
+  a synthetic Cardano body. Browser tests use fixtures. Record an actual 100.3
+  donation and its consuming Preprod transaction, verifying both outputs before
+  marking zero-balance onboarding complete. See [the runbook](PREPROD.md).
+- Verify an Irys manifest, real Google callback, recovery and provider CORS on
+  the published URL. A local preview does not exercise a shared origin.
+- Test two recipients racing for one output and recovery from a lost response.
+  Before public scaling, implement abuse resistance. The membership experiment
+  has no issuer-backed enrollment or persistent enforcement in this faucet.
+- Browser recovery with MS1 covers new keys. On-chain session delegation,
+  rotation and recovery of a programmable smart account remain separate work.
+
 ## Preprod acceptance
 
 - Rebuild with the pinned toolchain. Verify the six ledger records with

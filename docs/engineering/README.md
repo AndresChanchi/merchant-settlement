@@ -6,6 +6,12 @@ Git history. The repository, not an earlier conversation or this checkpoint,
 is authoritative. This page records the last observed checkpoint; verify HEAD
 and working-tree status before changing anything.
 
+## 2026-12-13 · Preprod onboarding
+
+Start with [funding and release checks](../PREPROD.md). The signed source
+checkpoint for the deployed sponsor is `c9f324ae59c465e8ac0c98b08fd73e5bb197cd92`.
+Entries below describe earlier milestones. Verify current availability live.
+
 ## 2026-12-12 · Registry and sponsorship evidence
 
 Baseline 91ec03a added the independent grant executor. See the

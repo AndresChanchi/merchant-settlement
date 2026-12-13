@@ -2,7 +2,15 @@
 
 This is a public experimental faucet. Use only disposable test funds. Every 100.3 tADA UTxO is a public ticket. Anyone can request a signature for any recipient, including every available ticket. There is no registration, rate limit or Sybil protection. Start with one. Never deposit other amounts or native assets. These cannot be reclaimed with the fixed signing policy. The contract has no withdrawal function.
 
-## Deployment from WSL
+## Existing deployment
+
+See [deployment evidence and funding checks](../../docs/PREPROD.md).
+Run `python3 -B tools/sapphire/status.py` from the repository after installing
+dependencies. This checks the deployed contract with a synthetic witness
+and counts indexed eligible Cardano outputs. It never signs a deployment,
+funds the faucet or changes local deployment records.
+
+## New deployments only
 
 Keep the same C as the installer. Install Foundry and use a dedicated encrypted testnet keystore. The default alias is vigiver-irys. No private key goes into any VITE variable. The same EVM address has separate balances on different networks.
 

@@ -1,6 +1,9 @@
 # Private authentication and programmable authorization
 
-Status: Proposed
+The target authorization policy is proposed. Implemented components include
+browser signing, recovery codes for new Google keys and a fixed test sponsor.
+The Ristretto255 proof and campaign nullifier are isolated tests. They neither
+prove a Google JWT nor restrict withdrawals from the faucet. See [current scope](../docs/PREPROD.md).
 
 Google/OpenID login, zero-knowledge proof verification, session authority,
 financial root policy and sponsorship are separate capabilities. Conventional

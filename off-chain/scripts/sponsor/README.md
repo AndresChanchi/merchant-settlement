@@ -3,7 +3,8 @@
 The public pool has no owner, password, administrator or withdrawal key. Any
 participant can create a pool, contribute through its marked state, or execute
 a valid grant using their own funded Cardano wallet. Do not send ADA directly
-to the script address. The contract enforces the reserve and two-grant quota.
+to the script address. The contract enforces the reserve and per-key quota (two in V1, four in V2).
+The [Sapphire faucet](../../../tools/sapphire/README.md) is independent of this HTTP adapter.
 
 A relayer is an execution function, not a privileged business role. A static
 client cannot pay collateral for an empty account without an external signer.

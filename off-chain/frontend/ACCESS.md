@@ -1,10 +1,17 @@
 # Preprod account access
 
-The standard Google button requests only `openid email profile`. The optional Google + Drive button also requests `https://www.googleapis.com/auth/drive.appdata`. They open distinct accounts. Wallets work independently through CIP-30. For the same Google identity choose the same mode each time.
+Public builds use a Google ID token and verify its signature, audience,
+nonce and expiry. New accounts offer an MS1 recovery code. Keep it private.
+Restore with the same Google identity, OAuth client and code and compare the
+address. Older device-only keys without a code require the original browser.
+Drive recovery belongs to the separate legacy flow. CIP-30 stays independent.
 
-## Local Google
-
-A successful login verifies the ID token and looks up a non-exportable Ed25519 signing key in IndexedDB. Creation uses cryptographic randomness and a serialized read-write transaction. The same browser profile and origin can reopen it. Clearing storage, changing profile or origin, or using another device can lose access. Google alone cannot reconstruct this key. Same-origin code can invoke it. Use a dedicated origin. Never assume local key storage proves OAuth on chain.
+On dedicated origins IndexedDB can store a non-exportable signing key.
+Session restoration across tabs checks the account pin and original lifetime
+(up to 15 minutes). On the two recognized shared Irys gateways the signer is
+in memory only. Reload requires recovery. Public journals are origin-scoped.
+A new device needs separate workspace recovery from public references.
+Never put a recovery code in logs or deployment configuration.
 
 ## Drive recovery
 

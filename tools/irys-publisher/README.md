@@ -4,7 +4,7 @@ This tool adapts [Vigiver's publisher](https://github.com/AndresChanchi/vigiver/
 
 ## Distribution
 
-Use the signed release installer as C. Only use a dedicated testnet Foundry keystore. Stop the preview before building. This builds the site again and inventories the callback, index and assets. It does not require a relay.
+Export C as the absolute path to the matching release installer. Check the [public configuration](../../docs/PREPROD.md) first. Only use a dedicated testnet Foundry keystore. Stop the preview before building. This builds the site again and inventories the callback, index and assets. It does not require a relay.
 
 ```bash
 mise install node@26.14.0

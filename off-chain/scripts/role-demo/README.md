@@ -46,8 +46,7 @@ the protocol API's refund/cancel path to recover it before another journey.
 The process has a per-transaction fee cap of 2 tADA and fixed recipients;
 no arbitrary tx signing or mint APIs. No public service authentication or
 multi-tenant isolation is provided. This is an operator-funded demo, not
-production delegation or transaction sponsorship. Public Irys release requires
-an independently deployed and tested execution service or Lit capability.
+production delegation or transaction sponsorship. Irys can host the browser-only flow. This local actor runner stays on loopback. See [public funding](../../../docs/PREPROD.md).
 
 ## Bounded automation
 

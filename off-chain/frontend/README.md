@@ -2,18 +2,12 @@
 
 ## Run locally
 
-From the repository root, configure the existing Demeter Preprod port key in
-`off-chain/frontend/.env.local` (gitignored), then run:
-
-```sh
-mise exec -- just build-frontend
-mise exec -- just frontend
-```
-
-Open `http://127.0.0.1:5173` in the browser with Eternl. The local proxy uses
-`DEMETER_API_KEY` on the server; the product never asks a local user for it.
-The application does not handle wallet keys. Select Preprod and fund the
-merchant, customer and execution payer before attempting real transactions.
+See [Preprod configuration](../../docs/PREPROD.md) for the verified sponsor
+and public Google flow. For a basic wallet build run `mise exec -- just build-frontend`
+and `mise exec -- just frontend`. Select Preprod. Koios is available without
+a private API key. Demeter is optional for local development. Use
+`http://localhost:5173/` for a matching Google callback. Read [account access](ACCESS.md)
+before changing browser profiles.
 
 ## Product flow
 
@@ -29,15 +23,13 @@ and one treasury lot; the underlying protocol API is broader.
 
 Developers holds the provider configuration, deployment initialization,
 recovery, public evidence and copyable diagnostic messages. No disclosure
-widgets are required. Theme and language are preferences; each wallet session
-is in memory and starts disconnected. The wallet control switches to an
-address and disconnect action after connection. Disconnect is local to the
-application; it does not revoke Eternl's site permissions.
+widgets are required. Theme and language are preferences. Short sessions can resume on
+supported origins. Disconnecting does not revoke extension permissions.
 
 ## State and recovery
 
 The authoritative financial state is Cardano, not localStorage. The retained
-v1 journal is a convenience cache of public identifiers and the submitted
+per-account journal is a convenience cache of public identifiers and the submitted
 transaction ID/expected transition. It survives a reload to avoid duplicate
 submissions after an ambiguous outcome; it is not proof of live state.
 Reconcile pending IDs before any new write. An accepted transaction cannot be
@@ -73,7 +65,7 @@ key, including a URL with the key in its hostname, on immutable storage.
 Before uploading to Irys, verify the production bundle and real provider /
 Eternl operations on the chosen origin, then publish a hashed folder manifest.
 
-## Wallet-session handling
+## CIP-30 wallet-session handling
 
 CIP-30 AccountChange (-4) invalidates an API connection. Each new write opens a
 fresh authorized connection and checks network, the previously selected

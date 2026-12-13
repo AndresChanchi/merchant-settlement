@@ -3,6 +3,25 @@
 Programmable, non-custodial merchant treasury and
 settlement infrastructure.
 
+## Try it on Cardano Preprod
+
+Use only disposable accounts and test assets. Start with the [release runbook](docs/PREPROD.md).
+Google unlocks a browser signer. Eternl remains an independent option.
+Select a demo buyer for automatic payment of the approved invoice, or share
+the invoice with a real customer. Settlement credits the merchant treasury.
+Withdrawal spends that lot in a separate transaction.
+
+| Funding path | What pays | Recipient |
+| --- | --- | --- |
+| Sapphire Testnet | One dedicated 100.3 tADA output on Preprod | 95 + 5 tADA, can start empty |
+| Community V2 | 25 tADA from the marked reserve | 19 + 5 tADA, execution requires funded inputs |
+| Legacy V1 | 13 tADA from its own reserve | 7 + 5 tADA |
+
+The [Sapphire deployment](tools/sapphire/README.md) has passed a runtime and
+signature check. Availability depends on separate donations. A live zero-balance
+payout still needs a Cardano receipt. The [Irys publisher](tools/irys-publisher/README.md)
+packages the static frontend. See [remaining release checks](docs/ROADMAP.md).
+
 ## Problem
 
 Accepting digital payments is only the beginning of
@@ -232,7 +251,7 @@ Run `mise exec -- just verify-preprod` for a fresh read. The four checkout opera
 
 [Business pitch](docs/pitch.pdf) · [Acceptance and roadmap](docs/ROADMAP.md)
 
-## Autonomous test sponsorship
+## Optional HTTP executor for community pools
 
 An optional, independently operated Preprod executor can process grants from
 the pinned community pool without manual recipient links. See the
@@ -245,5 +264,4 @@ funded participant can execute a grant, with or without the optional HTTP adapte
 The adapter uses an existing dedicated testnet signer supplied via stdin, never
 creates or stores a wallet, and keeps only a local public-reference journal.
 The ledger quota is read across independent executors; the exact consumed state
-must match the requested slot. Public HTTPS endpoint configuration is still needed
-for automatic execution from a static public site; no discovery registry exists.
+must match the requested slot. Only this optional HTTP adapter needs an operator URL. Sapphire grants use a separate funding source and RPC.

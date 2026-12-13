@@ -48,7 +48,7 @@ function start(){
   const hint=el('guest').querySelector('p');
   if(hint){
    hint.removeAttribute('data-i18n');
-   hint.textContent=copy('Google abre una cuenta de prueba en este navegador. Si borras los datos de este sitio, pierdes el acceso.','Google opens a test account in this browser. Clearing site data loses access.');
+   hint.textContent=copy('Las cuentas nuevas tienen un código de recuperación. Para cuentas anteriores, conserva este navegador.','New accounts have a recovery code. Keep this browser for older accounts.');
   }
  }
  describe();
@@ -90,7 +90,7 @@ function start(){
    if(backup){
     if(!('secret' in data))throw Error('Drive recovery missing');
     try{key=await api.derive(data.id,data.secret)}finally{data.secret.fill(0)}
-   }else key=await (await import('./device.mjs')).deviceKey(data.id);
+   }else key=await (await import('./device.mjs')).deviceKey(data.id,false,()=>attempt===generation&&data.until>now(),true);
    if(attempt!==generation)return;
    const pin=(backup?'ms:drive:':'ms:device:')+data.id;
    const prior=localStorage.getItem(pin);
@@ -150,6 +150,7 @@ function draw(){
  el('funding-needed').hidden=coins===undefined||coins>=12_000_000n;
  el('funding-needed').textContent=copy('¿Necesitas ADA para empezar? Solicita fondos de prueba.','Need ADA to get started? Request test funds.');
 }
+export function currentBalance(){return active?coins:undefined}
 export function currentUser(){return active}
 let restoring=false;
 let pending='';
@@ -238,9 +239,11 @@ function scan(){
  }
  if(!list.children.length)list.textContent=copy('No se detectaron wallets Cardano.','No Cardano wallets detected.');
 }
+const sharedGateway=['gateway.irys.xyz','testnet-gateway.irys.xyz'].includes(location.hostname);
 export function bindAccess(){
  if(location.origin==='http://127.0.0.1:5173')return;
- start();
+
+ if(sharedGateway)el('google-button').textContent=copy('Google requiere el sitio con dominio exclusivo.','Google requires the dedicated site.');else start();
  const d=dialog();
  function open(){
   status('');
@@ -303,10 +306,15 @@ export function bindAccess(){
  window.setInterval(()=>{if(!document.hidden&&active)void refresh()},35000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active)void refresh()});
  el('provider-mode').addEventListener('change',()=>void refresh());
- void restore();
+ if(!sharedGateway)void restore();
  window.addEventListener('merchant-funds-updated',async()=>{
   await refresh();
   if(!coins||active?.id!=='google')return;
+  if((el('funding') as HTMLDialogElement).open)window.dispatchEvent(new Event('merchant-balance-ready'));
+  if(afterGrant&&coins<12000000n){
+   (await import('../settlement/controller')).refreshSocial();
+   return;
+  }
   if(afterGrant){
    const action=afterGrant;afterGrant='';
    if((el('funding') as HTMLDialogElement).open){

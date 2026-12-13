@@ -1,15 +1,17 @@
 // Relay policy is independent from Mesh, HTTP, and filesystem. No arbitrary CBOR signing.
 export const HEX=/^[a-f0-9]{64}$/;
 export const KEY=/^[a-f0-9]{56}$/;
-export const SEED=/^[a-f0-9]{64}\.(0|[1-9]\d{0,4})$/;
+export const SEED=/^(?:v2-)?[a-f0-9]{64}\.(0|[1-9]\d{0,4})$/;
 export function check(ok,message){if(!ok)throw Error(message);}
+const quota=pool=>pool.startsWith('v2-')?4:2;
+const slotOK=(pool,n)=>Number.isInteger(n)&&n>0&&n<=quota(pool);
 export function validPool(pool){return typeof pool==='string'&&SEED.test(pool)&&Number(pool.split('.')[1])<=65535;}
 export function empty(pool,executor){return {version:1,pool,executor,records:[]};}
 export function validate(s,pool,executor){
  check(s?.version===1&&s.pool===pool&&s.executor===executor&&Array.isArray(s.records)&&s.records.length<=40,'Invalid or foreign journal');
  const seen=new Set(), counts=new Map();let pending=0;
  for(const r of s.records){
-  check(KEY.test(r.key)&&typeof r.address==='string'&&r.address.startsWith('addr_test1')&&HEX.test(r.hash)&&['pending','confirmed','failed'].includes(r.state)&&[1,2].includes(r.slot)&&Number.isSafeInteger(r.created),'Invalid receipt');
+  check(KEY.test(r.key)&&typeof r.address==='string'&&r.address.startsWith('addr_test1')&&HEX.test(r.hash)&&['pending','confirmed','failed'].includes(r.state)&&slotOK(pool,r.slot)&&Number.isSafeInteger(r.created),'Invalid receipt');
   const id=r.key+':'+r.slot;check(!seen.has(id),'Duplicate receipt');seen.add(id);
   const prior=counts.get(r.key)||0;check(r.slot>prior,'Invalid slot ordering');counts.set(r.key,r.slot);
   if(r.state==='pending')pending++;
@@ -17,9 +19,9 @@ export function validate(s,pool,executor){
  check(pending<=1,'Multiple pending transactions');return s;
 }
 export function feeAllowed(fee){return typeof fee==='bigint'&&fee>0n&&fee<=1_000_000n;}
-export function hasGrant(outputs,address){
+export function hasGrant(outputs,address,v2=false){
  const matches=n=>outputs.filter(u=>u.output.address===address&&u.output.amount.length===1&&u.output.amount[0].unit==='lovelace'&&u.output.amount[0].quantity===n).length===1;
- return matches('7000000')&&matches('5000000');
+ return matches(v2?'19000000':'7000000')&&matches('5000000');
 }
 export function createService({pool,executor,initial,save,recipient,build,observe,max=40,rate=4,clock=Date.now,readCount}){
  check(validPool(pool)&&Number.isInteger(max)&&max>=1&&max<=40&&Number.isInteger(rate)&&rate>=1&&rate<=40,'Invalid relay configuration');
@@ -29,11 +31,11 @@ export function createService({pool,executor,initial,save,recipient,build,observ
   if(last?.state==='pending'||last?.state==='failed')return last.address===address?{pool,state:last.state,count:last.slot,hash:last.hash,next:null}:{pool,state:'other_address',count:last.slot};
   const local=rows.filter(r=>r.state==='confirmed').at(-1)?.slot??0;
   const count=readCount?await readCount(key):local;
-  check(Number.isInteger(count)&&count>=0&&count<=2,'Invalid ledger count');
+  check(Number.isInteger(count)&&count>=0&&count<=quota(pool),'Invalid ledger count');
   if(last&&last.address!==address)return {pool,state:'other_address',count};
   check(count>=local,'Ledger quota changed');
-  if(count>local)return {pool,state:'external',count,next:count===1?2:null};
-  return {pool,state:last?.state??'ready',count,...(last?{hash:last.hash}:{}),next:count<2?count+1:null};
+  if(count>local)return {pool,state:'external',count,next:count<quota(pool)?count+1:null};
+  return {pool,state:last?.state??'ready',count,...(last?{hash:last.hash}:{}),next:count<quota(pool)?count+1:null};
  }
  function parse(body){check(body&&Object.keys(body).every(k=>['pool','address','slot'].includes(k))&&body.pool===pool,'Wrong pool');const key=recipient(body.address);check(KEY.test(key)&&body.address!==executor,'Invalid recipient');return key;}
  function permit(ip){const now=clock();for(const [k,v] of windows)if(v.until<=now)windows.delete(k);
@@ -46,7 +48,7 @@ export function createService({pool,executor,initial,save,recipient,build,observ
  }
  async function status(body){const key=parse(body);await reconcile();return reply(key,body.address);}
  async function claim(body,ip){
-  const key=parse(body);check([1,2].includes(body.slot),'Invalid grant slot');
+  const key=parse(body);check(slotOK(pool,body.slot),'Invalid grant slot');
   const existing=state.records.find(r=>r.key===key&&r.slot===body.slot);
   if(existing)return reply(key,body.address);
   check(!halted&&!busy&&!state.records.some(r=>r.state==='pending'),'Relay busy or unresolved transaction');

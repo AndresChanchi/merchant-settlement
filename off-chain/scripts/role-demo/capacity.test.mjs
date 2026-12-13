@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {tickets,room} from '../../frontend/src/features/access/capacity.mjs';
+test('donations are exact multiples and obey the deployed lifetime cap',()=>{
+ assert.equal(room(2,1),37);
+ assert.equal(tickets('481',37),37);
+ for(const x of ['1000','0','-13','13.0','494','1e2'])assert.throws(()=>tickets(x,37));
+});
+import {reserve} from '../../frontend/src/features/access/reserve.mjs';
+import {credited} from '../../frontend/src/features/access/credit.mjs';
+import {createService,empty,hasGrant} from '../sponsor/service.mjs';
+import {receipt} from '../../frontend/src/features/access/sponsor.mjs';
+import {poolPlan,poolIdentity} from '../../dist/merchant/community.js';
+test('versioned pool keeps legacy policy, funds 40 grants and refuses a fifth payout',async()=>{
+ const raw='a'.repeat(64)+'.0',pool='v2-'+raw,key='09'.repeat(28),address='addr_test1x';
+ assert.notEqual(poolIdentity(raw).policyId,poolIdentity(pool).policyId);
+ assert.equal(tickets('1000',40,25),40);
+ assert.equal(poolPlan(10000000n,[],undefined,40,true).amount,1010000000n);
+ assert.throws(()=>poolPlan(35000000n,[],undefined,40,true));
+ assert.equal(reserve(35000000n,[key,key,key],key,true).left,1);
+ assert.throws(()=>poolPlan(35000000n,[key,key,key,key],key,1,true));
+ const hash='a'.repeat(64);
+ const outputs=['5000000','19000000'].map((quantity,outputIndex)=>({input:{txHash:hash,outputIndex},output:{address,amount:[{unit:'lovelace',quantity}]}}));
+ assert.ok(credited(outputs,address,hash,true)&&hasGrant(outputs,address,true));
+ assert.ok(!credited(outputs,address,hash)&&!hasGrant(outputs,address));
+ let count=3;
+ const service=createService({pool,executor:'e',initial:empty(pool,'e'),save:()=>{},recipient:()=>key,readCount:async()=>count,observe:async()=>{count=4;return 'confirmed'},build:async()=>({hash,fee:555000n,sign:async()=>{},submit:async()=>{}})});
+ const request={pool,address};
+ assert.equal(receipt(await service.status(request),pool).next,4);
+ await service.claim({...request,slot:4},'test');
+ assert.equal(receipt(await service.status(request),pool).next,null);
+ await assert.rejects(service.claim({...request,slot:5},'test'));
+});

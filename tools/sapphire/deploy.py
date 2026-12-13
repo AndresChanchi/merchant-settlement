@@ -15,7 +15,7 @@ def rpc(method,*params):
 def write(path,record):
     with path.open('x') as f:
         json.dump(record,f);f.flush();os.fsync(f.fileno())
-def verify(contract,obj,root):
+def verify(contract,obj,root,report=True):
     check(re.fullmatch('0x[0-9a-fA-F]{40}',contract),'Bad contract')
     check(rpc('eth_getCode',contract,'latest').lower()==obj['deployedBytecode']['object'].lower(),'Unexpected runtime code. Do not fund.')
     def call(data):return rpc('eth_call',dict(to=contract,data=data,gas='0x989680'),'latest')
@@ -32,6 +32,7 @@ console.log(await sourceAddress(pub));"""
     data=dict(contract=contract,pub=pub)
     if pin.exists():check(json.loads(pin.read_text())==data,'Unexpected key change')
     else:write(pin,data)
+    if not report:return
     print('PASS runtime, Ed25519 and Cardano transaction hash')
     print('Contract',contract,'\nPreprod public faucet',addr,'\nPin saved for serve-public and build-public')
 def main():

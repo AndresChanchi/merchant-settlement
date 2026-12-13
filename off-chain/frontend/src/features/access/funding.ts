@@ -162,9 +162,31 @@ export function bindFunding(){
   }finally{working=false;render()}
  };
  const hundred=el('oasis-action') as HTMLButtonElement;
+ const stock=el('oasis-stock');
+ const retry=el('oasis-refresh') as HTMLButtonElement;
+ let inventory:number|null=null, epoch=0, reading=false;
+ function resetStock(){epoch++;reading=false;inventory=null}
+ async function checkStock(){
+  if(!configured||!panel.open||document.hidden||reading||working||el('oasis').hidden)return;
+  const token=++epoch;
+  reading=true;render();
+  try{
+   const {readHundred}=await import('../settlement/controller');
+   const {inputs}=await readHundred(pub);
+   if(token===epoch)inventory=inputs.length;
+  }catch{if(token===epoch)inventory=null}
+  finally{if(token===epoch){reading=false;render()}}
+ }
+ retry.onclick=()=>void checkStock();
+ panel.addEventListener('close',resetStock);
+ document.addEventListener('visibilitychange',()=>void checkStock());
+ el('provider-mode').addEventListener('change',()=>{resetStock();void checkStock()});
+ window.addEventListener('merchant-funds-updated',()=>void checkStock());
+ window.setInterval(()=>void checkStock(),20000);
  hundred.onclick=async()=>{
   const user=currentUser(),give=supporting;
-  if(!configured||!user||working)return;
+  if(!configured||!user||working||(!give&&!inventory))return;
+  resetStock();
   working=true;render();write(text('Verificando la red…','Checking network…'));
   try{
    const api=await import('../settlement/controller');
@@ -178,13 +200,19 @@ export function bindFunding(){
     confirmed(give?text('Ayuda pública financiada · 100 tADA','Public grant funded · 100 tADA'):text('Recibiste 100 tADA','Received 100 tADA'));
    }else announce(text('Pendiente. No repitas la solicitud. ','Pending. Do not request again. ')+tx.hash);
   }catch(e){announce(e instanceof Error?e.message:'Sapphire')}
-  finally{working=false;render()}
+  finally{working=false;render();void checkStock()}
  };
  function render(){
   el('oasis').hidden=!configured||!supporting&&currentUser()?.id!=='google';
-  hundred.disabled=working;
+  hundred.disabled=working||(!supporting&&(reading||!inventory));
+  retry.disabled=working||reading;
+  retry.textContent=text('Consultar disponibilidad','Check availability');
+  stock.textContent=inventory===null
+   ? working?text('Operación en curso','Action in progress'):reading?text('Consultando ayudas de 100 tADA…','Checking 100 tADA grants…'):text('No se pudo verificar la disponibilidad. Si acabas de aportar, espera la confirmación.','Availability unknown. If you just contributed, wait for confirmation.')
+   : inventory===0?text('Sin ayudas de 100 tADA disponibles. Se actualizará automáticamente.','No 100 tADA grants available. This updates automatically.')
+   : text('Ayudas de 100 tADA disponibles · ','Available 100 tADA grants · ')+inventory;
   hundred.textContent=supporting?text('Revisar aporte de 100,3 tADA','Review 100.3 tADA contribution'):text('Recibir 100 tADA','Receive 100 tADA');
-  el('oasis-copy').textContent=supporting?text('Faucet público separado. Cualquiera puede cobrar cada aporte, incluso varias veces con distintos aportes. Solo Preprod.','Separate public faucet. Anyone can claim each deposit, including multiple deposits. Preprod only.'):text('Sin saldo ni extensión. Recibes 95 para usar y 5 para garantía. Sapphire paga la comisión.','No balance or extension required. Get 95 to use and 5 for collateral. Sapphire covers the fee.');
+  el('oasis-copy').textContent=supporting?text('Faucet público separado. Cualquiera puede cobrar cada aporte, incluso varias veces con distintos aportes. Solo Preprod.','Separate public faucet. Anyone can claim each deposit, including multiple deposits. Preprod only.'):text('Este fondo es independiente del V2. Cada aporte de 100,3 tADA cubre 95 para usar, 5 de garantía y 0,3 de comisión. Puedes recibirlo aunque tu saldo sea cero.','Separate from V2. Each 100.3 tADA contribution covers 95 to use, 5 for collateral and the 0.3 fee. You can start with a zero balance.');
 
   el('invite-title').textContent=supporting?text('Invitar a alguien sin saldo','Invite someone with no funds'):text('Tengo una invitación privada','I have a private invitation');
   el('invite-help').textContent=supporting?text('Guarda el código antes de firmar. Envías 7 tADA de tu saldo. Quien tenga el código puede gastarlos. Compártelo solo después de la confirmación.','Save the code before signing. You send 7 tADA of your own funds. Anyone with the code can spend them. Share privately after confirmation.'):text('La invitación cubre la comisión y deja 5 tADA de garantía. Después solicita la ayuda con tu cuenta. Nunca pegues tu código de recuperación.','Your invitation covers the fee and sets aside 5 tADA as collateral. Then request a grant. Never enter your recovery code.');
@@ -284,7 +312,7 @@ export function bindFunding(){
  }
  function open(support=false){
   (el('account-box') as HTMLDialogElement).close();if(!working){next=null;link.hidden=true;write('')}
-  resetInvite();supporting=support;if(!working){make.checked=false;give.value=String(size())}render();panel.show();place(panel);void update();
+  resetInvite();supporting=support;if(!working){make.checked=false;give.value=String(size())}render();panel.show();place(panel);void update();void checkStock();
   if(automatic()&&!support&&!working)void interact(undefined,true);
  }
  el('top-up').onclick=()=>open();

@@ -55,7 +55,8 @@ def route(r):
  elif u.path.endswith('/address_info'):
   address=r.request.post_data_json['_addresses'][0]
   items=[]
-  if address==bank and not state.get('sent'):items=[dict(tx_hash='ab'*32,tx_index=0,value='100300000',asset_list=[])]
+  if address==bank and not state.get('stock'):return r.fulfill(json=[],headers=h)
+  if address==bank and state.get('stock')==2 and not state.get('sent'):items=[dict(tx_hash='ab'*32,tx_index=0,value='100300000',asset_list=[])]
   elif address.startswith('addr_test1v') and state.get('sent'):items=[dict(tx_hash=state['txid'],tx_index=i,value=str(n),asset_list=[]) for i,n in enumerate((95000000,5000000))]
   data=[dict(address=address,utxo_set=items)]
  elif u.path.endswith('/submittx'):
@@ -71,7 +72,18 @@ with sync_playwright() as pw:
  p=ctx.new_page();p.set_default_timeout(15000)
  p.on('pageerror',lambda e:print('error',e))
  p.goto(url);p.click('#account-access');p.click('.google-entry');p.click('#new-device');p.click('#saved-device')
- p.click('#top-up');p.click('#oasis-action')
+ p.click('#top-up')
+ btn=p.locator('#oasis-action')
+ expect(p.locator('#oasis-stock')).to_contain_text('Availability unknown')
+ expect(btn).to_be_disabled()
+ state['stock']=1
+ p.click('#oasis-refresh')
+ expect(p.locator('#oasis-stock')).to_contain_text('No 100 tADA')
+ expect(btn).to_be_disabled()
+ assert not state.get('txid')
+ state['stock']=2
+ expect(btn).to_be_enabled(timeout=35000)
+ btn.click()
  p.click('#review-dialog button[value=approve]')
  expect(p.locator('#account-access')).to_contain_text('100 tADA',timeout=20000)
  assert state.get('sent') and p.evaluate("localStorage.getItem('ms:preprod:login:v1')===null && !window.cardano")

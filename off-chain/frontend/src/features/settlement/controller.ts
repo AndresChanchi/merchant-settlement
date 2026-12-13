@@ -526,18 +526,26 @@ export async function redeemStarter(code:string,user:{address:string}){
  }finally{busy=false;render()}
 }
 
+export async function readHundred(pub:string){
+ initProvider();
+ const ledger=provider;
+ const api=await import('../access/sapphire.mjs');
+ const address=await api.sourceAddress(pub);
+ const genesis=await ledger.get('genesis');
+ invariant(Number(genesis?.network_magic)===1,'Expected Preprod');
+ const outputs=await ledger.fetchAddressUTxOs(address);
+ invariant(provider===ledger,'Provider changed');
+ return {ledger,api,inputs:outputs.filter(u=>api.eligible(u,address))};
+}
 export async function requestHundred(user:{address:string},contract:string,pub:string){
  invariant(!busy&&!journal.pending&&user===currentUser(),'Pending transaction');
  const k=social();
  invariant(k&&k.address===user.address,'Sign in again');
  busy=true;
  try{
-  initProvider();await preprod();
-  const api=await import('../access/sapphire.mjs');
-  const address=await api.sourceAddress(pub);
-  const ledger=provider;
-  const inputs=(await ledger.fetchAddressUTxOs(address)).filter(u=>api.eligible(u,address));
-  invariant(inputs.length>0,tr('Sin ayudas de 100 disponibles.','No 100 tADA grants available.'));
+  const {ledger,api,inputs}=await readHundred(pub);
+  invariant(inputs.length>0,tr('Se agotaron las ayudas de 100 tADA. No se envió nada.','No 100 tADA grants remain. Nothing was sent.'));
+  invariant(currentUser()===user&&social()===k,'Account changed');
   const u=inputs[crypto.getRandomValues(new Uint32Array(1))[0]%inputs.length];
   const hash=cst.blake2b.hash(api.body(u.input,k.hash),32);
   const key='ms:track:'+hash;

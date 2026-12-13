@@ -18,8 +18,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@v3
-      - name: Download pinned Yaci runtime
-        run: mise exec -- yaci-devkit download --overwrite
       - name: Build and mandatory ledger tests
         run: |
           mise exec -- just build

@@ -19,3 +19,17 @@ After withdrawal, choose an integer percentage from 1 to 99. The partner receive
 ## Verification
 
 Run the finance Aiken suite, the role-demo Node tests and the isolated Lucid emulator. Then try a 6 tADA voucher and redeem it. Open a 10 tADA pool with 3000 MS-TEST, buy with 2 tADA from a second account, refresh and close as owner. For 9900 tokens at 30%, verify 2970 and 6930 before signing. Check the receipt on Preprod before repeating an uncertain submission. A pending transaction stays blocked until indexed. An expired transaction that was never indexed needs manual reconciliation. Shared address discovery depends on the indexer and does not establish issuer identity.
+
+## Bilateral advance (separate validator)
+
+Preprod experiment only. A borrower locks 15 tADA for a named lender and a fixed deadline 24 hours after the quote. The borrower can cancel an unfunded offer. Until one hour before expiry, that lender can pay 10 tADA to the borrower and recreate the locked output with the same terms marked active. Before expiry the borrower releases collateral by paying exactly 11 tADA to the lender. After expiry only the lender can seize the 15 tADA. The terms are deliberately fixed for testing. Borrowing the same asset as collateral reduces available cash and carries a cost. It is unsuitable as working capital. No oracle, automatic liquidation or off-chain credit assessment is involved.
+
+Only one script input is permitted. The signatory and validity interval determine the transition. Receipt destinations are enterprise addresses for the payment credentials, including when a base address was entered. Use accounts that can access those addresses. Refresh before the deadline and leave time for inclusion.
+
+## Invoice proceeds
+
+The optional partner rule is applied in the signed withdrawal of one settlement lot. Verify its hash, the net units, the partner address, the integer percentage and both outputs. The partner gets 2 additional tADA from the wallet. The merchant retains all lot lovelace. The rule is a transaction builder feature. It does not restrict other withdrawals authorized by the merchant root. No unattended signing or persistent allowance is granted.
+
+## External markets
+
+Minswap V2 is read-only. The optional Koios query uses the Preprod authentication asset and pool script from [Minswap SDK](https://github.com/minswap/sdk/tree/main/src/types). It inspects up to 1,000 entries from one response and displays up to 20 eligible static-fee ADA pools. Datum reserves, output value and fee direction determine the estimate in raw token units. Data depends on the indexer. Network failures are separate from empty results. Batch fees, execution, routing and cancellations are outside this preview.

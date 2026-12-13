@@ -1,3 +1,4 @@
+import {allocation,type Rule} from './terms.js';
 import { cst, applyParamsToScript, resolveScriptHash, resolveDataHash, deserializeDatum, deserializeAddress, serializeAddressObj, pubKeyAddress, networkConfig, TxBuilder, spend, mint, output, referenceInput, guard, validity, type BuiltTx, type Data, type NetworkInput, type TxWallet, type UTxO, toMeshUtxo } from '@meshsdk/core';
 import { launchParts } from '@contracts-library/meshjs';
 import { bundledBlueprint, findValidator, type Blueprint, type GiftCardProvider, type SettingsRef } from '../contract.js';
@@ -157,9 +158,14 @@ export class MerchantProtocol {
     invariant(new Set(lots.map(l=>`${l.utxo.input.txHash}#${l.utxo.input.outputIndex}`)).size===lots.length,'Duplicate lot');
     for(const l of lots){this.checkLot(l);invariant(l.datum.marker===a.datum.marker&&sameAsset(l.datum.asset,a.datum.asset),'Wrong treasury owner');}
   }
-  async withdraw(a: State<Account>,lots: readonly State<Lot>[],keys:readonly string[],recipient: string): Promise<BuiltTx> {
+  async withdraw(a: State<Account>,lots: readonly State<Lot>[],keys:readonly string[],recipient: string,rule?:Rule & {address:string}): Promise<BuiltTx> {
     this.checkLots(a,lots);const u=assetUnit(a.datum.asset);const amount=lots.reduce((s,l)=>s+valueOf(l.utxo)[u],0n); const ada=lots.reduce((s,l)=>s+valueOf(l.utxo).lovelace,0n);
-    return this.builder.build([referenceInput({utxo:a.utxo}),...this.requireKeys(a.datum.root,keys),...lots.map(l=>spend.plutus({utxo:l.utxo,script:this.scripts.treasury,datum:'inline',redeemer:{data:redeemer.withdraw()}})),output({address:payout(recipient,this.input.network),value:{lovelace:ada,[u]:amount},label:'withdrawal'})],{payer:this.input.wallet});
+    invariant(!rule||lots.length===1,'One settlement per distribution');
+    const [share,keep]=rule?allocation(rule,lots[0]!.utxo.input.txHash,amount,recipient):[0n,amount];
+    const recipients=[output({address:payout(recipient,this.input.network),value:{lovelace:ada,[u]:keep},label:'withdrawal'})];
+    if(rule)invariant(rule.address.startsWith('addr_test1')&&this.input.network==='preprod'&&deserializeAddress(rule.address).pubKeyHash===rule.partner,'Unexpected partner');
+    if(rule)recipients.push(output({address:rule.address,value:{lovelace:2000000n,[u]:share},label:'partner'}));
+    return this.builder.build([referenceInput({utxo:a.utxo}),...this.requireKeys(a.datum.root,keys),...lots.map(l=>spend.plutus({utxo:l.utxo,script:this.scripts.treasury,datum:'inline',redeemer:{data:redeemer.withdraw()}})),...recipients],{payer:this.input.wallet});
   }
   async consolidate(a:State<Account>,lots:readonly State<Lot>[],keys:readonly string[]): Promise<BuiltTx> {
     this.checkLots(a,lots);invariant(lots.length>=2,'Need at least two lots');const u=assetUnit(a.datum.asset);const amount=bounded(lots.reduce((s,l)=>s+valueOf(l.utxo)[u],0n));const ada=lots.reduce((s,l)=>s+valueOf(l.utxo).lovelace,0n);

@@ -53,3 +53,30 @@ assert.equal(pool.assets.lovelace,sell.ada);
 use(lp);await send(exit(pool,lp.hash));
 assert.equal((await state()).length,0);
 console.log('PASS Plutus V3 · credit, distribution, buy, sell, close and unauthorized spends');
+
+const {mConStr2,mConStr3}=await import('@meshsdk/core');
+const advance={type:'PlutusV3',script:cst.normalizePlutusScript(findValidator(bundledBlueprint,'advance.advance.spend'),'DoubleCBOR')};
+const escrow=validatorToAddress('Custom',advance);
+for(const late of [false,true]){
+ use(lp);
+ const due=ledger.now()+86400000;
+ const lock=active=>({kind:'inline',value:serializeData(mConStr0([lp.hash,other.hash,due,active?mConStr1([]):mConStr0([])]))});
+ const deposit={lovelace:15000000n};
+ await send(lucid.newTx().pay.ToContract(escrow,lock(false),deposit).complete());
+ const [offer]=await lucid.utxosAt(escrow);
+ const consume=(u,action,actor)=>lucid.newTx().collectFrom([u],serializeData(action)).attach.SpendingValidator(advance).addSignerKey(actor.hash);
+ use(other);
+ await send(consume(offer,mConStr1([0]),other).validTo(ledger.now()+180000).pay.ToContract(escrow,lock(true),deposit).pay.ToAddress(lp.address,{lovelace:10000000n}).complete());
+ const [debt]=await lucid.utxosAt(escrow);
+ await assert.rejects(consume(debt,mConStr3([]),other).validFrom(ledger.now()-5000).complete());
+ if(late){
+  ledger.awaitSlot(86500);
+  await send(consume(debt,mConStr3([]),other).validFrom(ledger.now()-5000).complete());
+ }else{
+  use(lp);
+  await assert.rejects(consume(debt,mConStr2([]),lp).validTo(ledger.now()+180000).pay.ToAddress(other.address,{lovelace:10999999n}).complete());
+  await send(consume(debt,mConStr2([]),lp).validTo(ledger.now()+180000).pay.ToAddress(other.address,{lovelace:11000000n}).complete());
+ }
+ assert.equal((await lucid.utxosAt(escrow)).length,0);
+}
+console.log('PASS Plutus V3 · bilateral credit, repayment, expired claim and rejected early seizure');

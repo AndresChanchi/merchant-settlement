@@ -1,3 +1,4 @@
+import {buildLoan,type CreditPlan} from './advance.js';
 import {cst,deserializeAddress,deserializeDatum,guard,mConStr0,mConStr1,output,spend,TxBuilder,validity,type TxWallet,type UTxO} from '@meshsdk/core';
 import {bundledBlueprint,findValidator,type GiftCardProvider} from '../contract.js';
 import {bounded,hex,invariant} from './abi.js';
@@ -58,7 +59,7 @@ export async function positions(provider:GiftCardProvider){
   }
   return result;
 }
-export type Plan=
+export type Plan=CreditPlan
  | {kind:'credit';to:string;ada:bigint}
  | {kind:'pool';policy:string;ada:bigint;tokens:bigint}
  | {kind:'split';to:string;total:bigint;bps:bigint;policy:string}
@@ -75,6 +76,7 @@ export async function buildFinance(provider:GiftCardProvider,payer:TxWallet,plan
   const {builder,script,address}=market(provider);
   const self=await payer.getChangeAddress(),owner=paymentKey(self);
   invariant(await payer.getNetworkId?.()===0&&Number.isSafeInteger(now)&&now>0,'Check Preprod');
+  if(plan.kind==='borrow'||plan.kind==='loan')return buildLoan(provider,payer,plan,now,owner);
   const ttl=validity({from:now-60000,until:now+180000});
   const reserve=(key:string,policy:string,ada:bigint,tokens:bigint)=>output({
     address,label:'market',value:{lovelace:ada,[policy+tokenName]:tokens},

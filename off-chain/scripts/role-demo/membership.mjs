@@ -48,3 +48,43 @@ export function verify(keys,nonce,context,proof){
   return s.memcmp(total,challenge(keys,nonce,context,commitments));
  }catch{return false}
 }
+
+// OR of equality-of-discrete-log proofs. The second base is derived from
+// the campaign alone so changing the destination cannot reset the tag.
+function scope(campaign){
+ check(typeof campaign==='string'&&campaign.length>0&&campaign.length<=256);
+ return s.crypto_core_ristretto255_from_hash(s.crypto_hash_sha512(s.from_string('ms/preprod/nullifier/v1/'+campaign)));
+}
+function bind(keys,nonce,campaign,action,tag,pairs){
+ const transcript=JSON.stringify(['ms/preprod/dleq/v1',keys,nonce,campaign,action,tag,pairs.map(pair=>pair.map(hex))]);
+ return reduce(s.crypto_hash_sha512(s.from_string(transcript)));
+}
+function both(p,h,t,c,z){
+ return [rebuild(p,c,z),s.crypto_core_ristretto255_add(mul(z,h),mul(c,t))];
+}
+export function proveOnce(secret,keys,nonce,campaign,action){
+ const points=roster(keys,nonce,action),i=keys.indexOf(hex(base(secret)));
+ check(i>=0);
+ const h=scope(campaign),t=mul(secret,h),tag=hex(t),r=random();
+ try{
+  const cs=keys.map(()=>random()),zs=keys.map(()=>random());
+  const pairs=points.map((p,j)=>i===j?[base(r),mul(r,h)]:both(p,h,t,cs[j],zs[j]));
+  cs[i]=sub(bind(keys,nonce,campaign,action,tag,pairs),cs.reduce((a,c,j)=>i===j?a:add(a,c),zero));
+  zs[i]=sub(r,s.crypto_core_ristretto255_scalar_mul(cs[i],secret));
+  return {tag,proof:cs.map((c,j)=>[hex(c),hex(zs[j])])};
+ }finally{s.memzero(r)}
+}
+export function consume(seen,keys,nonce,campaign,action,packet){
+ try{
+  const {tag,proof}=packet,h=scope(campaign),t=bytes(tag),points=roster(keys,nonce,action);
+  check(!seen.has(tag)&&s.crypto_core_ristretto255_is_valid_point(t)&&!s.is_zero(t));
+  check(Array.isArray(proof)&&proof.length===points.length);
+  let total=zero;
+  const pairs=points.map((p,j)=>{
+   const row=proof[j];check(Array.isArray(row)&&row.length===2);
+   const c=scalar(row[0]);total=add(total,c);return both(p,h,t,c,scalar(row[1]));
+  });
+  check(s.memcmp(total,bind(keys,nonce,campaign,action,tag,pairs)));
+  seen.add(tag);return true;
+ }catch{return false}
+}

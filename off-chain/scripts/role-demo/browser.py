@@ -62,7 +62,9 @@ with sync_playwright() as p:
    elif 'drive/v3/files' in u.path:data={'files':[{'id':'one'}] if records else []}
    elif u.hostname=='preprod.koios.rest' and r.request.method=='OPTIONS':return r.fulfill(status=204,headers=headers)
    elif u.path.endswith('/genesis'):data=[dict(networkid='Testnet',networkmagic='1')]
-   elif u.path.endswith('/address_info'):data=[dict(address=r.request.post_data_json['_addresses'][0],utxo_set=[])]
+   elif u.path.endswith('/address_info'):
+    outputs=[dict(tx_hash='c'*64,tx_index=i,value=str(n*1000000),asset_list=[]) for i,n in enumerate((7,5))] if sponsor_calls else []
+    data=[dict(address=r.request.post_data_json['_addresses'][0],utxo_set=outputs)]
    elif u.path.startswith('/api/'):errors.append(u.path);return r.abort()
    else:return r.continue_()
    r.fulfill(json=data,headers=headers)
@@ -96,13 +98,13 @@ with sync_playwright() as p:
   assert auth['scope']=='openid email profile' and device.startswith('addr_test1v')
   if os.environ.get('SPONSOR_BROWSER_TEST'):
    page.click('#top-up')
-   expect(page.locator('#fund-result')).to_contain_text('confirmó',timeout=20000)
+   expect(page.locator('#fund-result')).to_contain_text('Cardano confirmó',timeout=20000)
    expect(page.locator('#sponsor-claim')).to_contain_text('segunda ayuda')
    assert len(sponsor_calls)==1 and not page.locator('#pool-advanced').evaluate('(e)=>e.open')
    page.keyboard.press('Escape')
    page.click('#account-access')
    page.click('#top-up')
-   expect(page.locator('#fund-result')).to_contain_text('confirmó',timeout=15000)
+   expect(page.locator('#fund-result')).to_contain_text('Cardano confirmó',timeout=15000)
    assert len(sponsor_calls)==1
    page.keyboard.press('Escape')
   page.reload()

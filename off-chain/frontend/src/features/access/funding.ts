@@ -43,14 +43,39 @@ export function bindFunding(){
   auto.disabled=working||next===null;
   refresh.disabled=working;
  }
- function showReceipt(r:any){
+ async function showReceipt(r:any,id:number,address:string){
+  if(id!==pollGeneration||!panel.open||currentUser()?.address!==address)return;
   next=r.next??null;
   link.hidden=!r.hash;
   if(r.hash){link.href='https://preprod.cardanoscan.io/transaction/'+r.hash;link.textContent=text('Ver transacción','View transaction');}
   if(r.state==='ready')write(text('No necesitas ADA para solicitar la ayuda.','You do not need ADA to request a grant.'));
   if(r.state==='pending')write(text('Enviada o pendiente de reconciliación. No se repetirá automáticamente.','Submitted or awaiting reconciliation. It will not repeat automatically.'));
   if(r.state==='confirmed'){
-   write(text('El ejecutor confirmó 7 + 5 tADA. Actualizando saldo.','Relay confirmed 7 + 5 tADA. Refreshing balance.'));
+   next=null;
+   write(text('El ejecutor respondió. Comprobando los fondos en Cardano…','Relay responded. Checking funds on Cardano…'));
+   const {checkCredit,historicalCredit}=await import('../settlement/controller');
+   let found=false;
+   for(let attempt=0;attempt<4;attempt++){
+    if(attempt)await sleep(2500);
+    if(id!==pollGeneration||!panel.open||currentUser()?.address!==address)return;
+    found=await checkCredit(address,r.hash);
+    if(id!==pollGeneration||!panel.open||currentUser()?.address!==address)return;
+    if(found)break;
+   }
+   if(!found){
+    const past=await historicalCredit(address,r.hash);
+    if(id!==pollGeneration||!panel.open||currentUser()?.address!==address)return;
+    if(past){
+     next=r.next;
+     write(text('La ayuda llegó. Parte del saldo pudo haberse utilizado.','The grant arrived. Some funds may have been spent.'));
+     window.dispatchEvent(new Event('merchant-funds-updated'));
+     return;
+    }
+    write(text('No se ven ambas salidas disponibles. Pueden estar gastadas o pendientes de indexación. Revisa la transacción.','Both outputs are not available. They may be spent or still indexing. Check the transaction.'));
+    return;
+   }
+   next=r.next;
+   write(text('Cardano confirmó 12 tADA disponibles. Puedes continuar.','Cardano shows 12 test ADA available. You can continue.'));
    window.dispatchEvent(new Event('merchant-funds-updated'));
   }
   if(r.state==='external'){write(text('El ledger registra '+r.count+' ayuda(s), incluso desde otros ejecutores.','The ledger records '+r.count+' grant(s), including from other executors.'));window.dispatchEvent(new Event('merchant-funds-updated'));}
@@ -69,12 +94,12 @@ export function bindFunding(){
     r=await request(relay,pinned,user.address,1);
     if(id!==pollGeneration||currentUser()?.address!==user.address)return;
    }
-   showReceipt(r);
+   await showReceipt(r,id,user.address);
    for(let i=0;i<20&&r.state==='pending'&&panel.open;i++){
     await sleep(4000);if(id!==pollGeneration||currentUser()?.address!==user.address||!panel.open)return;
     r=await request(relay,pinned,user.address,undefined);
     if(id!==pollGeneration||currentUser()?.address!==user.address)return;
-    showReceipt(r);
+    await showReceipt(r,id,user.address);
    }
   }catch(e){if(id===pollGeneration){next=null;write(text('No se pudo confirmar. Consulta el estado antes de solicitar otra ayuda. ','Could not confirm. Check status before requesting another grant. ')+(e instanceof Error?e.message:''));}}
   finally{if(id===pollGeneration){working=false;render();}}

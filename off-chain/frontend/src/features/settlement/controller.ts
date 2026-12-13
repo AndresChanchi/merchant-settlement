@@ -225,3 +225,18 @@ export async function balanceFor(id:string,address:string):Promise<bigint>{
  const entries=await provider.fetchAddressUTxOs(address);
  return entries.reduce((sum,item)=>sum+qty(item,'lovelace'),0n);
 }
+
+import {credited} from '../access/credit.mjs';
+export async function historicalCredit(address:string,hash:string){
+ initProvider();
+ await preprod();
+ const source=provider;
+ const info=await source.get('txs/'+hash);
+ return info.hash===hash&&info.valid_contract===true&&credited(await source.fetchUTxOs(hash),address,hash);
+}
+export async function checkCredit(address:string,hash:string){
+ initProvider();
+ await preprod();
+ const source=provider;
+ return credited(await source.fetchAddressUTxOs(address),address,hash);
+}

@@ -9,6 +9,29 @@ settlement infrastructure.
 
 ## Try it on Cardano Preprod
 
+**Decentralized finance, accessible to Web2 users.**
+
+[Open Merchant Settlement on Irys Devnet](https://gateway.irys.xyz/H1N9KFGmWSeFFmHPkYKxW19MgH3AfgStLHw2dTyQdo9Z/)
+
+A static, content-addressed application with client-side transaction
+construction, Google-compatible non-custodial signing, programmable
+merchant accounts and independently verifiable Cardano settlement.
+
+- **Execution:** Cardano Preprod and Aiken.
+- **Frontend:** immutable Irys publication.
+- **Identity:** Google OpenID Connect.
+- **Onboarding:** Oasis Sapphire Testnet.
+- **Backend:** no proprietary financial backend.
+
+**Publication status:** all 31 files accepted by Irys.
+The public gateway currently returns HTTP 404 for one signing
+dependency. The landing page is accessible, but full hosted
+operation and live Google authentication remain unverified.
+Use the reproducible local frontend for complete demonstrations.
+
+[Publication evidence and immutable data-item IDs](evidence/verification/irys-publication.json)
+
+
 Use only disposable accounts and test assets. Start with the [release runbook](docs/PREPROD.md).
 Google unlocks a browser signer. Eternl remains an independent option.
 Select a demo buyer for automatic payment of the approved invoice, or share

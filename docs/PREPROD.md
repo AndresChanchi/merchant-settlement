@@ -17,6 +17,23 @@ The browser verifies the signature and submits to Cardano. TEST pays for
 contract deployment. A donor supplies the tADA and pays the contribution
 transaction fee. Neither TEST nor the V2 reserve funds the faucet automatically.
 
+## Verified payout
+
+On December 13 the operator observed an empty Google account in the UI.
+The following Preprod transactions independently establish the funding path.
+
+| Block | Transaction | Evidence |
+| --- | --- | --- |
+| 5524298 | [Donation](https://preprod.cardanoscan.io/transaction/ad8fe990f300408d53d0e12d8b33e36d7636f2d07a7377c064bd96cd37a733b1) | Output 0 funded the faucet with 100.3 tADA. |
+| 5524308 | [Grant](https://preprod.cardanoscan.io/transaction/2649f43f3d24882cdfb41ddbd26a4f0aa71ec260356f16b7edb00b15e4e1e378) | One sponsor input, 95 + 5 to one recipient, 0.3 fee. |
+| 5524310 | [Mint](https://preprod.cardanoscan.io/transaction/798145d41ac3d0f14d12cc9440f4411d28e5cee096130d556a52d92e6641e864) | The 95 tADA output funded the next operation. |
+
+Run `mise exec -- node --test off-chain/scripts/role-demo/grant-receipt.test.mjs`
+to verify the signature, hash and exact bytes of the captured grant offline.
+The fixture proves neither chain inclusion by itself nor the recipient's
+login method. Check the linked records independently. No Google identifier
+or recovery code is needed.
+
 ## Verify, fund, claim
 
 From the repository root with mise, Foundry, Python 3 and curl installed:
@@ -31,15 +48,16 @@ Check both the deployment and eligible count. The count is an indexer
 snapshot. An unindexed address or provider error may leave the browser
 unable to report availability. Check any pending contribution by hash first.
 
-1. In a funded Preprod account open the overview and select Support the test
-   fund. Select Sapphire and review one 100.3 tADA contribution. Compare the
+1. In a funded Preprod account select **Help someone get started** in the account menu
+   or on the overview. Select Sapphire and review one 100.3 tADA contribution. Compare the
    destination with the verified faucet. Do not use the V2 contribution field.
 2. Wait for inclusion. The faucet needs a single plain output of exactly
    100300000 lovelace, with no tokens, datum or reference script. Other
    amounts may be irretrievable. Anyone can claim available outputs, even
    multiple ones. Begin with one disposable test donation.
 3. Sign in with Google in a separate profile. Open test funds. The visible
-   panel polls every 20 seconds. Review the 100 tADA grant. No extension,
+   panel polls every 20 seconds. The same button can recheck inventory
+   and open a review when funded. Review the 100 tADA grant. No extension,
    EVM gas or recipient input is required. No automatic submission occurs.
 4. Verify that the consuming transaction spends the donation and pays
    95000000 and 5000000 lovelace to the recipient, with 300000 lovelace

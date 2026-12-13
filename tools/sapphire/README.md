@@ -39,3 +39,26 @@ The deployment command uses Foundry, checks chain ID 23295, stores the signed tr
 The original V2 pool pays 24 per claim with its previous quota and is never migrated. The new treasury uses a key controlled by Sapphire confidential state. Its trust assumptions include the Oasis network, TEE, randomness, RPC availability and Cardano provider. The recipient key hash, input and amount are public. No Google token or recovery secret is sent to Oasis.
 
 The Ristretto255 OR proof and scoped nullifier run separately in the identity lab. The in-memory verifier rejects a second use in the same campaign. Persistent consensus over spent tags, issuer registration and proving a Google JWT remain future work. No ZK authorization is claimed for this faucet.
+
+## Campaign lab
+
+Run `cd tools/sapphire && forge test --match-contract CampaignTest -vv`.
+The files under test/ are isolated from the deployed signer. The public
+witness function remains open. Deploying a separate gate cannot restrict
+calls to that existing contract.
+
+The lab ports the two-member OR proof to BN254 G1 for EVM precompiles.
+Ristretto proofs and keys are incompatible. The domain commits to the
+chain, contract, campaign and both public keys. A member proves the same
+secret generates one public key and a stable campaign tag on a second base.
+The challenge commits to the fixed Cardano payment body. Storage rejects
+a second reservation for the same tag or the same input. This experimental
+construction and its hash-to-curve procedure are unaudited. The deterministic
+test prover uses public constants. Never use it with a secret.
+
+The model assumes independently enrolled keys. It does not establish
+unique people, validate a Google identity, check that a Cardano input
+exists, sign a transaction or provide gas. An invalid input can waste a
+reservation. A real deployment needs a fresh signer that only honors
+finalized reservations, safe reconciliation and sponsored writes. Read-only
+calls cannot persist nullifiers. Do not fund this experiment.

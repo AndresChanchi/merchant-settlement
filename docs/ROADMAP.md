@@ -2,10 +2,12 @@
 
 ## December 13 checkpoint
 
-- Verified the Sapphire Testnet deployment, runtime and Ed25519 witness against
-  a synthetic Cardano body. Browser tests use fixtures. Record an actual 100.3
-  donation and its consuming Preprod transaction, verifying both outputs before
-  marking zero-balance onboarding complete. See [the runbook](PREPROD.md).
+- Verified the deployed sponsor, [first grant and subsequent mint](PREPROD.md#verified-payout).
+  Browser automation uses fixtures. The operator also tested a new account on Preprod.
+- A local [campaign contract](../tools/sapphire/README.md#campaign-lab) verifies
+  anonymous membership and reserves one input per credential. Before any rollout,
+  design enrollment, sponsor EVM writes, authenticate real Preprod inventory and
+  handle failed submissions. A reservation is not proof of payout.
 - Verify an Irys manifest, real Google callback, recovery and provider CORS on
   the published URL. A local preview does not exercise a shared origin.
 - Test two recipients racing for one output and recovery from a lost response.

@@ -18,8 +18,10 @@ Withdrawal spends that lot in a separate transaction.
 | Legacy V1 | 13 tADA from its own reserve | 7 + 5 tADA |
 
 The [Sapphire deployment](tools/sapphire/README.md) has passed a runtime and
-signature check. Availability depends on separate donations. A live zero-balance
-payout still needs a Cardano receipt. The [Irys publisher](tools/irys-publisher/README.md)
+signature check. The [first 100 tADA payout](docs/PREPROD.md#verified-payout)
+spent one donor output and supplied the input for the recipient's next mint.
+The current faucet remains open. A separate test contract exercises one
+reservation per enrolled key. Availability depends on fresh donations. The [Irys publisher](tools/irys-publisher/README.md)
 packages the static frontend. See [remaining release checks](docs/ROADMAP.md).
 
 ## Problem

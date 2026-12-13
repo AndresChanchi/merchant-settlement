@@ -1,3 +1,4 @@
+import {providers} from './account.mjs';
 import {element as el} from '../../app/view';
 import {currentUser,place} from './access';
 import {endpoint,request} from './sponsor.mjs';
@@ -17,28 +18,82 @@ export function bindFunding(){
  const auto=el('sponsor-claim') as HTMLButtonElement;
  const refresh=el('sponsor-status') as HTMLButtonElement;
  const link=el('sponsor-tx') as HTMLAnchorElement;
- const advanced=el('pool-advanced') as HTMLDetailsElement;
  let next:number|null=null;
+ let supporting=false,version=0;
  const write=(s:string)=>{result.textContent=s};
- const share=async(address?:string)=>{
-  const link=new URL(location.pathname,location.origin);
-  link.searchParams.set('pool',ref);
-  if(address)link.searchParams.set('grant',address);
-  try{await navigator.clipboard.writeText(link.href);write(address?text('Enlace copiado. Compártelo con un ejecutor. Aún no se ha enviado dinero.','Copied. Share with a relay. No funds sent yet.'):text('Enlace copiado','Link copied'))}
-  catch{write(link.href)}
- };
+ const reserve=el('reserve-status');
+ const explorer=el('reserve-link') as HTMLAnchorElement;
+ const fallback=el('direct-wallet');
+ const hint=el('pool-copy');
+ const publicPool=el('pool-summary');
+ async function update(){
+  const id=++version;
+  const user=currentUser();
+  explorer.hidden=true;fallback.replaceChildren();
+  if(!ref){reserve.textContent=text('Aún no hay un fondo seleccionado.','No fund selected yet.');return}
+  const started=Date.now();
+  const say=(m:string)=>{reserve.textContent=m;publicPool.textContent=m;publicPool.hidden=false};
+  const tick=()=>{
+   const sec=Math.floor((Date.now()-started)/1000);
+   if(id!==version)return;
+   reserve.classList.toggle('late',sec>=8);
+   say((sec<8?text('Consultando fondo','Reading pool'):text('La red está tardando','Network is slow'))+' · '+sec+' s');
+  };
+  tick();const timer=window.setInterval(tick,1000);
+  try{
+   const {inspectPool}=await import('../settlement/controller');
+   const x=await inspectPool(ref,user?.address);
+   if(id!==version)return;
+   const label=text('Fondo comunitario','Community fund')+' · '+x.total+' tADA · '+x.tickets+text(' ayudas disponibles',' grants available');
+   say(label);reserve.classList.remove('late');
+   if(x.left!==null)reserve.append(text(' · Te quedan ',' · Remaining for you ')+x.left+'/2');
+   explorer.href='https://preprod.cardanoscan.io/address/'+x.address;
+   explorer.textContent=text('Ver fondo en Cardano','View fund on Cardano');explorer.hidden=false;
+   if(!panel.open||!user||supporting||automatic()||!x.tickets||!x.left)return;
+   const wallets=providers((window as any).cardano);
+   for(const [wallet,name] of wallets){
+    if(wallet===user.id)continue;
+    const button=document.createElement('button');
+    button.textContent=text('Recibir 12 tADA con ','Get 12 test ADA via ')+name;
+    button.onclick=async()=>{
+     if(working||currentUser()!==user||id!==version)return;
+     working=true;button.disabled=true;
+     write(text('Revisa y firma con la wallet que aporta el colateral.','Review and sign with the wallet providing collateral.'));
+     try{
+      const api=await import('../settlement/controller');
+      const tx=await api.poolTransaction(ref,user,user.address,wallet,3-x.left!);
+      if(!tx){write('');return}
+      write(text('Enviada. Verificando en Cardano…','Submitted. Checking Cardano…')+' '+tx.hash);
+      link.hidden=false;link.href='https://preprod.cardanoscan.io/transaction/'+tx.hash;link.textContent=text('Ver transacción','View transaction');
+      for(let i=0;i<24&&id===version;i++){
+       await sleep(4000);
+       if(id!==version)return;
+       if(await api.checkCredit(user.address,tx.hash).catch(()=>false)){
+        write(text('Cardano confirmó 12 tADA.','Cardano confirmed 12 test ADA.'));
+        window.dispatchEvent(new Event('merchant-funds-updated'));return;
+       }
+      }
+      if(id===version)write(text('Pendiente. Revisa la transacción antes de repetir.','Pending. Check the transaction before retrying.')+' '+tx.hash);
+     }catch(e){write(e instanceof Error?e.message:'Preprod')}
+     finally{working=false;button.disabled=false}
+    };
+    fallback.append(button);
+   }
+   if(!fallback.children.length)hint.textContent=text('Sin ejecutor activo. Usa el faucet oficial o abre una wallet de prueba con fondos.','No active executor. Use the official faucet or enable a funded test wallet.');
+  }catch{
+   if(id===version)say(text('Fondo sin verificar · revisa la red y la referencia ','Unverified pool · check network and reference ')+ref.slice(0,10)+'…');
+  }finally{clearInterval(timer)}
+ }
  function render(){
-  el('sponsor-ui').hidden=!automatic();
-  if(!automatic())advanced.open=true;
-  el('pool-request').hidden=el('pool-copy-link').hidden=!ref;
-  el('pool-execute').hidden=!ref||!/^addr_test1[a-z0-9]{50,115}$/.test(target)||query.get('pool')!==ref;
+  el('sponsor-ui').hidden=!automatic()||supporting;
+  el('fund-back').textContent=text('Volver a mi cuenta','Back to account');
+  el('pool-execute').hidden=!supporting||!ref||!/^addr_test1[a-z0-9]{50,115}$/.test(target)||query.get('pool')!==ref;
+  el('pool-fund').hidden=!supporting;
   el('pool-fund').textContent=ref?text('Aportar 13 tADA','Contribute 13 tADA'):text('Crear fondo con 23 tADA','Start fund with 23 tADA');
-  el('pool-copy').textContent=ref?text('Dos ayudas por clave de pago.','Two grants per payment key.'):
-   text('Sin fondo configurado. 10 tADA quedan bloqueados y 13 cubren una ayuda.','No pool selected. 10 tADA are locked and 13 cover one grant.');
-  if(ref)el('pool-copy').append(' · '+ref.slice(0,10)+'…'+ref.slice(-6));
-  if(!el('pool-execute').hidden)el('pool-copy').append(' · '+target);
-  el('pool-advanced-summary').textContent=text('Fondo comunitario y opciones alternativas','Community fund and alternative options');
-  refresh.textContent=text('Consultar estado','Check status');
+  el('faucet').hidden=supporting;
+  hint.textContent=supporting?(ref?text('12 tADA para quien recibe y 1 para ejecutar.','12 test ADA for the recipient and 1 for execution.'):text('10 tADA quedan bloqueados. 13 cubren una ayuda.','10 tADA stay locked. 13 fund one grant.')):
+   automatic()?'':text('Sin ejecutor automático. Otra wallet con fondos puede firmar la entrega sin cambiar tu sesión.','No automatic executor. A funded wallet can sign the grant without switching accounts.');
+  if(!el('pool-execute').hidden)hint.append(' · '+target);
   auto.textContent=next===2?text('Solicitar segunda ayuda de 12 tADA','Request second 12 tADA grant'):text('Recibir 12 tADA de prueba','Get 12 test ADA');
   auto.disabled=working||next===null;
   refresh.disabled=working;
@@ -106,21 +161,23 @@ export function bindFunding(){
  }
  function open(support=false){
   (el('account-box') as HTMLDialogElement).close();next=null;link.hidden=true;write('');
-  render();advanced.open=support||!automatic()||!!target;panel.show();place(panel);
+  supporting=support;render();panel.show();place(panel);void update();
   if(automatic()&&!support)void interact(undefined,true);
  }
  el('top-up').onclick=()=>open();
  el('pool-support').onclick=()=>open(true);
  auto.onclick=()=>{if(next!==null)void interact(next)};
  refresh.onclick=()=>void interact();
- panel.addEventListener('close',()=>{pollGeneration++;working=false;next=null;});
- window.addEventListener('merchant-logout',()=>{pollGeneration++;working=false;next=null;if(panel.open)panel.close();});
+ panel.addEventListener('close',()=>{version++;pollGeneration++;working=false;next=null;});
+ window.addEventListener('merchant-logout',()=>{version++;pollGeneration++;working=false;next=null;if(panel.open)panel.close();});
  el('faucet').onclick=async()=>{
   try{await navigator.clipboard.writeText(currentUser()!.address)}
   catch{write(currentUser()!.address)}
  };
- el('pool-copy-link').onclick=()=>share();
- el('pool-request').onclick=()=>share(currentUser()!.address);
+ el('fund-back').onclick=()=>{panel.close();el('account-access').click()};
+ if(ref)void update();
+ window.addEventListener('merchant-funds-updated',()=>void update());
+ el('provider-mode').addEventListener('change',()=>{if(ref)void update()});
  for(const id of ['pool-fund','pool-execute'])el(id).onclick=async()=>{
   if(working||!currentUser())return;
   working=true;
@@ -131,6 +188,8 @@ export function bindFunding(){
    if(!receipt){write('');return}
    if(!ref){ref=receipt.ref;localStorage.setItem('ms:pool',ref)}
    render();
+   const url=new URL(location.href);url.searchParams.set('pool',ref);history.replaceState(null,'',url);
+   for(const ms of [5000,20000,50000])window.setTimeout(()=>{if(!working)void update()},ms);
    write(text('Enviada. Comprueba la inclusión antes de continuar. ','Submitted. Check inclusion before continuing. ')+receipt.hash);
   }catch(e){write(e instanceof Error?e.message:'Preprod')}
   finally{working=false;render();if(!panel.open&&result.textContent&&!(el('account-box') as HTMLDialogElement).open){panel.show();place(panel)}}

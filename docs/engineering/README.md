@@ -267,3 +267,44 @@ creates or stores a wallet, and keeps only a local public-reference journal.
 The ledger quota is read across independent executors; the exact consumed state
 must match the requested slot. Public HTTPS endpoint configuration is still needed
 for automatic execution from a static public site; no discovery registry exists.
+
+## 2026-12-12 · Account continuity and funded checkout
+
+Baseline a5c9df3. Local Yaci results supplied by the maintainer show 50/50,
+including two registry publications. These are devnet results. The browser
+suite intercepts OAuth and the grant service. Record Preprod evidence separately.
+
+Use localhost:5173 consistently. The Google device account restores a pointer
+to the existing non-exportable key in IndexedDB for the remaining Google session
+(up to 15 minutes). Local storage contains an account reference, client,
+address and expiry, never a bearer token or signing key. This is a convenience
+on a trusted origin, not an authentication boundary against local code. The
+legacy Drive flow requires sign-in again. Never clear site data on a funded
+device account without a recovery plan. The Google account is still device-bound.
+
+Use a Preprod-only DEMETER_API_KEY in the shell for the local preview when
+Koios is unavailable. The loopback proxy uses the same port hostname as the
+executor. Never publish the key in VITE variables. For static builds provide
+a public compatible endpoint or verify Koios CORS from the deployed origin.
+A successful provider read does not demonstrate transaction submission.
+
+Define SPONSOR_POOL as the consumed seed txHash.index. Verify the marked
+reserve before funding. The displayed total includes the 10 tADA floor.
+Each available grant consumes 13 tADA, split into 7 and 5 for the recipient
+plus 1 for execution including fees. A quota counts payment credentials.
+A pool URL does not grant funds or sign anything. Never transfer directly
+to the script address. Use the contribution action and review the transaction.
+
+For a Google-only visitor, set VITE_SPONSOR_URL to an independently funded
+executor for the same pool and exact origin. Without that service the visitor
+can explicitly choose a separate funded CIP-30 test wallet to execute a grant
+to the currently selected address. The UI checks the slot from the observed
+ledger state again during construction. Review collateral, destination, fee
+and change. Check the hash after any ambiguous outcome before another attempt.
+The faucet is independent. A faucet payout may need splitting for collateral.
+
+Release exercise: inspect the pool and tip, sign in with a fresh profile,
+record the first grant and both recipient outputs, reload, check the original
+address, request a second grant, verify the quota across executors. Test
+checkout with a separate customer. A grant provides fee liquidity, not
+MS-TEST tokens. The merchant still reviews the customer address before mint.

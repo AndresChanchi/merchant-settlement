@@ -1,0 +1,24 @@
+body .top{position:sticky;top:0;z-index:900;background:color-mix(in srgb,var(--paper) 96%,transparent);box-shadow:0 8px 30px #10092012}
+body[data-view=overview]:not([data-audience]) .top nav{display:flex}
+body .top nav [data-view=overview]{display:inline-flex}
+#account-box,#funding{border-radius:22px;padding:1.3rem;max-height:calc(100dvh - 10rem)}
+#account-box h2,#funding h2{font-size:1.45rem}
+#guest p,#pool-copy,#fund-result{font-size:.86rem;line-height:1.5}
+#account-box #wallet-list button,#account-box .google-entry{min-height:54px;padding:.75rem 1rem;border-radius:14px;box-shadow:0 3px 9px #0c052511}
+#account-box .google-entry:before{font:bold 1.4rem Arial;background:conic-gradient(#4285f4 26%,#34a853 26% 48%,#fbbc05 48% 69%,#ea4335 69% 100%);background-clip:text;color:transparent}
+#account-box #wallet-list button:before{background:var(--pop);color:#251437;border-radius:50%}
+#account-box #wallet-list button{border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+#account-box #wallet-list button:hover,#account-box .google-entry:hover{outline:2px solid var(--lilac)}
+#account-box .address-line{display:flex;align-items:center;gap:.4rem;padding:.45rem;background:var(--paper);border-radius:12px}
+#account-box .address-line button{margin:0;background:none;color:var(--ink);border:0;padding:.25rem;display:block;overflow-wrap:anywhere;min-width:0;text-align:left;font-size:.75rem}
+#account-box #copy-user{flex:0 0 2rem;text-align:center;font-size:1.25rem;color:var(--lilac)}
+#pool-summary,#reserve-card,.delivery{display:flex;align-items:center;gap:.7rem;padding:.8rem 1rem;background:color-mix(in srgb,var(--lilac) 10%,var(--surface));border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere;font-size:.9rem}
+#reserve-card{display:block}#reserve-card a,#fund-back{font-size:.83rem;min-height:32px}
+#funding #fund-back{justify-content:flex-start;background:none;color:var(--lilac);border:0;padding:0;margin:0}
+#reserve-link,#explore-user{color:var(--lilac);text-decoration:underline}
+.delivery{justify-content:space-between;margin:1rem 0;font-variant-numeric:tabular-nums}
+#customer-check{display:block;margin:.6rem 0;color:var(--lilac)}
+.sheet .late,#balance.late{color:var(--pop)}
+#account-box [hidden],#funding [hidden],#pool-summary[hidden]{display:none!important}
+@media(prefers-reduced-motion:no-preference){.late{animation:waitPulse 1.8s ease infinite alternate}@keyframes waitPulse{to{opacity:.68}}}
+@media(max-width:760px){body .top{padding:.6rem 3vw;gap:.4rem}body .top .utilities{display:flex;flex-wrap:wrap}body .top nav{font-size:.8rem}#account-box,#funding{max-height:72dvh}}

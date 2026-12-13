@@ -64,6 +64,8 @@ with sync_playwright() as p:
    elif u.path.endswith('/genesis'):data=[dict(networkid='Testnet',networkmagic='1')]
    elif u.path.endswith('/address_info'):
     outputs=[dict(tx_hash='c'*64,tx_index=i,value=str(n*1000000),asset_list=[]) for i,n in enumerate((7,5))] if sponsor_calls else []
+    if r.request.post_data_json['_addresses'][0]=='addr_test1wpvj9znxu9s6nhzlg6qm8erwy267teejhq647nr0ye8sldgjvzzxj':
+     outputs=[dict(tx_hash='d'*64,tx_index=0,value='23000000',asset_list=[dict(policy_id='59228a66e161a9dc5f4681b3e46e22b5e5e732b8355f4c6f264f0fb5',asset_name='706f6f6c',quantity='1')],inline_datum={'bytes':'80'})]
     data=[dict(address=r.request.post_data_json['_addresses'][0],utxo_set=outputs)]
    elif u.path.startswith('/api/'):errors.append(u.path);return r.abort()
    else:return r.continue_()
@@ -97,23 +99,34 @@ with sync_playwright() as p:
   device=page.inner_text('#access-address')
   assert auth['scope']=='openid email profile' and device.startswith('addr_test1v')
   if os.environ.get('SPONSOR_BROWSER_TEST'):
+   expect(page.locator('#pool-summary')).to_contain_text('23 tADA',timeout=20000)
    page.click('#top-up')
    expect(page.locator('#fund-result')).to_contain_text('Cardano confirmó',timeout=20000)
    expect(page.locator('#sponsor-claim')).to_contain_text('segunda ayuda')
-   assert len(sponsor_calls)==1 and not page.locator('#pool-advanced').evaluate('(e)=>e.open')
+   assert len(sponsor_calls)==1 and not page.is_visible('#pool-fund')
    page.keyboard.press('Escape')
    page.click('#account-access')
    page.click('#top-up')
    expect(page.locator('#fund-result')).to_contain_text('Cardano confirmó',timeout=15000)
    assert len(sponsor_calls)==1
    page.keyboard.press('Escape')
+  other=context.new_page()
+  other.goto(origin+'/#overview')
+  expect(other.locator('#account-access')).to_contain_text('Google')
+  other.click('#account-access')
+  expect(other.locator('#access-address')).to_have_text(device)
+  other.click('#top-up')
+  other.click('#fund-back')
+  assert other.is_visible('#personal-pay')
+  other.close()
   page.reload()
+  expect(page.locator('#account-access')).to_contain_text('Google')
   page.click('#account-access')
-  page.click('.google-entry')
-  page.wait_for_selector('#access-address:visible')
-  assert device==page.inner_text('#access-address')
-  page.reload()
+  expect(page.locator('#access-address')).to_have_text(device)
+  page.click('#logout-access')
+  page.wait_for_selector('#account-access')
   page.click('#account-access')
+  page.wait_for_selector('.google-entry:visible')
   if os.environ.get('PUBLIC_BROWSER_TEST'):
    assert auth['response_type']=='id_token' and not page.is_visible('#drive-entry') and not errors
    print('PASS public ID token',width)
@@ -132,12 +145,23 @@ with sync_playwright() as p:
   else:assert first==address
   expect(page.locator('#balance')).to_contain_text('Sin fondos',timeout=12000)
   page.click('#top-up')
-  assert page.is_visible('#pool-fund') and not page.is_visible('#pool-request')
+  assert page.is_visible('#faucet') and not page.is_visible('#pool-fund') and not page.locator('#pool-request').count()
   assert not page.locator('#by-code').count()
   page.keyboard.press('Escape')
   page.click('#buy')
   page.wait_for_selector('#bill-url')
   assert not page.is_visible('nav [data-view=treasury]')
+  manual=context.new_page()
+  manual.add_init_script("window.cardano={eternl:{enable(){},name:'Eternl'}}")
+  manual.goto(origin+'/?pool='+sponsor_pool+'#overview')
+  expect(manual.locator('#pool-summary')).to_contain_text('23 tADA')
+  manual.click('#account-access')
+  manual.click('.google-entry')
+  manual.wait_for_selector('#access-address:visible')
+  manual.click('#top-up')
+  expect(manual.locator('#direct-wallet')).to_contain_text('Eternl')
+  assert not manual.is_visible('#pool-fund')
+  manual.close()
   assert not errors,errors
   print('PASS',width,'login cancellation, practice, Google PKCE, recovery and funding')
   context.close()

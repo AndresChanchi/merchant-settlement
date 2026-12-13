@@ -56,3 +56,28 @@ jobs:
         run: |
           (cd off-chain && "$RUNNER_TEMP/merchant-venv/bin/python" scripts/role-demo/irys.test.py)
           (cd tools/irys-publisher && python3 -m unittest test_verify_release && mise exec -- bun install --frozen-lockfile --ignore-scripts && mise exec -- node --test test_item_id.mjs test_signer.mjs)
+  preprod-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v3
+      - name: Verify recorded Preprod contracts and settlement receipts (read only)
+        run: mise exec -- just verify-preprod
+      - name: Collect additional public script observations
+        run: |
+          cd off-chain
+          mise exec -- node scripts/release-addresses.mjs --live > "$RUNNER_TEMP/preprod-addresses.json"
+          cat "$RUNNER_TEMP/preprod-addresses.json"
+      - name: Verify sponsored grant and sample public histories
+        run: |
+          python3 off-chain/scripts/preprod-history.py "$RUNNER_TEMP/preprod-addresses.json" > "$RUNNER_TEMP/preprod-history.json"
+          cat "$RUNNER_TEMP/preprod-history.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preprod-address-observations
+          path: |
+            ${{ runner.temp }}/preprod-addresses.json
+            ${{ runner.temp }}/preprod-history.json

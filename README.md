@@ -1,5 +1,9 @@
 # Merchant Settlement
 
+[![Cardano release checks](https://github.com/AndresChanchi/merchant-settlement/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AndresChanchi/merchant-settlement/actions/workflows/ci.yml)
+
+[Try on Preprod](#try-it-on-cardano-preprod) · [On-chain evidence](#reproducible-preprod-deployment) · [Reproduce & test](docs/RELEASE.md) · [Architecture & specifications](spec/README.md) · [Roadmap](docs/ROADMAP.md)
+
 Programmable, non-custodial merchant treasury and
 settlement infrastructure.
 
@@ -32,107 +36,9 @@ packages the static frontend. See [remaining release checks](docs/ROADMAP.md).
 
 These screenshots show the maintainer’s local interface, not independent proof of chain inclusion or public hosting.
 
-## Problem
+## Protocol overview
 
-Accepting digital payments is only the beginning of
-a merchant's financial operations.
-
-Businesses must also account for incoming funds,
-manage treasury balances, enforce spending policies,
-settle financial obligations, distribute revenue,
-and access liquidity.
-
-Conventional payment infrastructure often delegates
-these operations to centralized processors and
-proprietary accounting systems, introducing
-counterparty risk, fragmented financial state,
-and limited independent verifiability.
-
-## Proposed solution
-
-Merchant Settlement is a decentralized finance
-protocol designed to provide programmable business
-accounts backed by on-chain assets.
-
-The protocol aims to integrate payment acceptance,
-treasury management, financial accounting, and
-settlement under explicitly defined authorization
-policies and accounting invariants.
-
-Merchants retain control over their assets without
-granting unilateral spending authority to the
-application operator.
-
-## Objectives
-
-- Programmable merchant accounts and treasury vaults.
-- Verifiable payment and purchase intents.
-- Asset-backed financial credits.
-- Stablecoin settlement.
-- Policy-based spending authorization.
-- Bounded protocol fees.
-- Programmable revenue distribution.
-- Integration with decentralized liquidity.
-- Sponsored transactions.
-- Controlled protocol evolution and migration.
-
-## Design principles
-
-- Financial correctness before feature complexity.
-- Explicit accounting invariants.
-- Least-privilege authorization.
-- Non-custodial asset management.
-- Deterministic transaction validation.
-- Serverless application architecture.
-- Reproducible development and deployment.
-- Test-driven development.
-- Explicit trust assumptions and limitations.
-
-## Why Cardano?
-
-Cardano's extended UTxO model enables financial
-operations to be expressed as explicit transactions
-over independently verifiable assets and state.
-
-The protocol uses Aiken validators to enforce
-financial constraints and MeshJS to construct
-transactions off-chain.
-
-Reusable authorization and configuration primitives
-are provided by ContractsLibrary where their
-specifications satisfy the protocol's requirements.
-
-## Architecture
-
-The application is designed to operate without
-a proprietary backend or centralized database.
-
-Transaction construction takes place client-side.
-Users authorize transactions through their wallets.
-The blockchain is the authoritative financial state.
-
-External providers supply chain data and transaction
-submission capabilities but must not hold unilateral
-authority over merchant funds.
-
-## Repository
-
-- `on-chain/`: Aiken validators and on-chain logic.
-- `off-chain/`: Transaction construction and submission.
-- `blueprint/`: CIP-57 compiled contract interface.
-- `devnet/`: Local ledger integration tests.
-- `spec/`: Human-readable protocol specifications.
-
-## Economic model
-
-A potential revenue model is a transparent,
-bounded fee on successfully settled transactions.
-
-The fee policy must be explicitly authorized,
-independently verifiable, and compatible with
-the protocol's accounting guarantees.
-
-No speculative governance token is required.
+Merchant Settlement combines checkout, exact settlement, merchant treasury and test DeFi operations without a proprietary financial backend. See the [full design and economic model](docs/DESIGN.md).
 
 ## Development
 
@@ -275,7 +181,7 @@ must match the requested slot. Only this optional HTTP adapter needs an operator
 
 ## Preprod treasury experiment
 
-Open **DeFi · Preprod** from your account for fully funded credits, a native two-way MS-TEST market, individual liquidity positions and percentage distributions. See the [rules and walkthrough](spec/finance.md). The finance emulator and browser fixture cover these paths. Public transaction evidence for every finance operation is not yet recorded.
+Open **DeFi · Preprod** from your account for fully funded credits, a native two-way MS-TEST market, individual liquidity positions and percentage distributions. See the [rules and walkthrough](spec/finance.md). The finance emulator and browser fixture cover these paths. Public transaction evidence for every finance operation is not yet recorded. See [public verification and sample accounts](docs/VERIFICATION.md).
 
 The home screen offers a wallet-free swap simulation in English, Spanish, Portuguese and Russian. The treasury also supports fixed-term test loans and a read-only Minswap V2 market preview. Select the partner option on a settled invoice to divide the proceeds in one approved withdrawal.
 
@@ -292,4 +198,4 @@ The following identities are derived from the release blueprint, not a claim tha
 
 ## Release automation
 
-[CI workflow](.github/workflows/ci.yml) · [Manual Irys CD](tools/irys-publisher/README.md) · [Release evidence](docs/RELEASE.md). The hosted URL is pending independent gateway and live browser verification.
+[CI workflow](.github/workflows/ci.yml) · [Manual Irys CD](tools/irys-publisher/README.md) · [Release evidence](docs/RELEASE.md). The hosted URL is pending independent gateway and live browser verification. The badge is live GitHub workflow status, not a claim of success. See [public verification](docs/VERIFICATION.md).

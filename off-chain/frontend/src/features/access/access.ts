@@ -104,7 +104,8 @@ function start(){
    signedIn('google',backup?'Google + Drive':'Google',key.address);
    void refresh();
   }catch(e){
-   if(attempt!==generation||e instanceof Error&&e.message==='OAuth')return;
+   if(attempt!==generation)return;
+   if(e instanceof Error&&e.message==='OAuth'){status(copy('Ventana cerrada o tiempo agotado. Puedes volver a intentarlo.','Window closed or timed out. Try again.'));return}
    if(e instanceof Error&&e.message==='denied'){status(copy('Acceso denegado. Revisa tu invitación de prueba y el permiso de Drive.','Access denied. Check your test invitation and Drive permission.'));return}
    if(!backup){status(copy('Comprueba el cliente de Google, la hora y el almacenamiento del navegador.','Check Google client, clock and browser storage.'));return}
    status(copy('Revisa la URI autorizada, Drive y los permisos. ','Check redirect URI, Drive and permissions. ')+new URL('auth/callback.html',location.href).href);
@@ -134,6 +135,7 @@ function begin(abort=()=>{}){
  function tick(){
   const seconds=Math.floor((performance.now()-started)/1000);
   el('elapsed').classList.toggle('late',seconds>=15);
+  if(seconds>=90){stop();status(copy('El inicio tardó demasiado. Vuelve a intentarlo.','Sign-in timed out. Please try again.'));return}
   el('elapsed').textContent=seconds<15?copy('Esperando autorización','Waiting for approval')+' · '+seconds+' s':
    copy('Está tardando. Revisa la ventana abierta.','Taking longer. Check the open window.')+' '+seconds+' s';
  }
@@ -165,6 +167,8 @@ function signedIn(id:string,name:string,address:string){
  el('access-address').textContent=address;
  (el('explore-user') as HTMLAnchorElement).href='https://preprod.cardanoscan.io/address/'+address;
  draw();
+ window.dispatchEvent(new Event('merchant-active'));
+ void activate();
  if(pending){const intent=pending;pending='';queueMicrotask(async()=>{if(id==='google')await refresh();if(active?.address===address)el(intent).click()})}
 }
 async function refresh(){
@@ -193,7 +197,8 @@ async function activate(){
  try{
   const engine=await import('../settlement/controller');
   if(user!==active)return;
-  await engine.dispatch(connection(user.id,social()?.address===user.address));
+  connection(user.id,social()?.address===user.address);
+  await engine.ensureAccount();
  }catch(e){(await import('../../app/view')).status(String(e),true)}
 }
 function scan(){
@@ -263,19 +268,18 @@ export function bindAccess(){
  };
  el('personal-pay').onclick=async()=>{
   if(!active)return;
-  d.close();document.body.dataset.audience='buyer';
-  const {current}=await import('../deployment/journal');
-  if(current().intent)showView('checkout');
-  else if(!(el('recover-payment') as HTMLInputElement).value){
-   showView('overview');
-   el('bill-entry').hidden=false;
-   el('role-guide').textContent=copy('Pide el enlace al comercio para revisar el importe.','Ask the store for its link to check the total.');
-   (el('bill-url') as HTMLInputElement).focus();
-   return;
-  }else showView('activity');
-  const engine=await import('../settlement/controller');
-  if(!current().intent)await engine.dispatch('recover');
-  if(current().intent){if(active.id==='google'&&coins===0n){afterGrant='personal-pay';el('top-up').click();return;}await activate();}
+  d.close();
+  if(!(el('recover-payment') as HTMLInputElement).value){
+   showView('overview');el('bill-entry').hidden=false;
+   el('role-guide').textContent=copy('Pega el enlace de otro comercio o busca una factura pública.','Paste a store link or browse public invoices.');
+   (el('bill-url') as HTMLInputElement).focus();return;
+  }
+  try{
+   const engine=await import('../settlement/controller');
+   await engine.openBuyer();
+   (el('recover-payment') as HTMLInputElement).value='';
+   if(active?.id==='google'&&coins===0n)el('top-up').click();
+  }catch(e){(await import('../../app/view')).status(String(e),true)}
  };
  for(const id of ['account-box','funding']){
   const panel=el(id) as HTMLDialogElement;
@@ -308,7 +312,7 @@ export function bindAccess(){
    if((el('funding') as HTMLDialogElement).open){
     (el('funding') as HTMLDialogElement).close();el(action).click();
    }
-  }else if(document.body.dataset.audience){
+  }else{
    const engine=await import('../settlement/controller');
    await engine.refreshSocial();
   }
@@ -322,9 +326,7 @@ export function bindAccess(){
   if(active.id==='google'&&coins===0n){afterGrant='personal-connect';el('top-up').click();return;}
   d.close();document.body.dataset.audience='seller';el('bill-entry').hidden=true;el('role-guide').textContent='';showView('setup');
   await activate();
-  const {current}=await import('../deployment/journal');
-  const m=current();
-  if(m.account&&(!social()||social()?.hash===m.merchantKey))showView(m.lot?'treasury':'checkout');
+  (await import('../settlement/controller')).merchantHome();
  };
  window.addEventListener('focus',()=>{if(d.open&&!active&&el('connecting').hidden)scan()});
  document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',draw));

@@ -95,10 +95,9 @@ body[data-view=overview] .context{display:none}
 #funding #faucet{background:#8ce6d1;color:#123732;text-align:center;padding:.6rem}
 #bill-entry input{margin:.8rem 0;display:block;width:100%;padding:.85rem;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:.7rem}
 #role-guide{margin-block:1rem;color:var(--muted)}
-body:not([data-audience]) nav [data-view]:not([data-view=overview]),body[data-audience=buyer] :is(nav [data-view=setup],nav [data-view=treasury],#issue-fields,#issue,#cancel,#share-payment),body[data-audience=seller] #fund{display:none}
+body[data-audience=buyer] :is(#issue-fields,#issue,#cancel,#share-payment),body[data-audience=seller] #fund{display:none}
 body[data-audience=buyer][data-view=activity] .dev-grid>.panel:not(:has(#recover)){display:none}
 @media(prefers-reduced-motion:no-preference){.coin{animation:route 3s ease-in-out infinite}@keyframes route{0%{transform:translateX(0)}50%{transform:translate(-77px,13px)}100%{transform:translateX(-155px)}}}
 @media(max-width:960px){.receipt{width:min(92%,25rem);margin:1rem auto 2rem;padding:1.2rem;transform:none}.utilities10 #pool-open{width:100%}.utilities10{justify-content:center}.intro-actions button{width:auto}.welcome{gap:.5rem}}
 #account-box button,#funding button,#account-box button:hover,#funding button:hover{transform:none;transition:background-color .16s,color .16s}
 #review-dialog h2{overflow-wrap:anywhere;font-size:1.1rem}
-body[data-view=overview]:not([data-audience]) .top nav{display:none}

@@ -6,11 +6,11 @@ import {t} from '../../shared/i18n';
 export function route(){
   const hash=location.hash;
   if(!hash.startsWith('#pay-')){showView(hash.slice(1)||'overview');return;}
-  document.body.dataset.audience='buyer';
+
   showView('overview');
   try{
     const r=readRequest(hash);
-    if(journal.pending||current().settings||current().history.length){status(t('occupied'),true);return;}
+
     for(const [field,value] of Object.entries(r)){
       (element('recover-'+field) as HTMLInputElement).value=value;
     }

@@ -6,7 +6,7 @@ export async function readWallet(preferred:readonly string[]=[],old?:WalletSessi
  if(!id||id==='google')throw Error('Select a wallet or resume Google');
  const wallet=await BrowserWallet.enable(id);if(await wallet.getNetworkId()!==0)throw new Error('Enable Preprod testnet in Eternl');
  // Calls are intentionally sequential: CIP-30 connectors may invalidate an account session.
- const address=await wallet.getChangeAddress();const utxos=await wallet.getUtxos();const collateral=await wallet.getCollateral();const reward=(await wallet.getRewardAddresses())[0]??'';const used=await wallet.getUsedAddresses();const unused=await wallet.getUnusedAddresses();
+ const address=await wallet.getChangeAddress();const utxos=await wallet.getUtxos();const collateral=utxos.filter(u=>u.output.amount.length===1&&u.output.amount[0].unit==='lovelace'&&u.output.amount[0].quantity==='5000000').slice(0,1);const reward=(await wallet.getRewardAddresses())[0]??'';const used=await wallet.getUsedAddresses();const unused=await wallet.getUnusedAddresses();
  const addresses=[address,...used,...unused,...utxos.map(u=>u.output.address)];const keys=new Set(addresses.map(a=>deserializeAddress(a).pubKeyHash).filter(Boolean));
  if(old&&((old.reward&&reward!==old.reward)||!keys.has(old.key)))throw new Error('Wallet account changed; reconnect');
  const key=old?.key??preferred.find(k=>keys.has(k))??deserializeAddress(address).pubKeyHash;if(!key||!keys.has(key))throw new Error('Missing payment key');

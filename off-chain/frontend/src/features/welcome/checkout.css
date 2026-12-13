@@ -40,3 +40,59 @@ body[data-view] #statusbar:not([hidden]){display:flex!important;position:fixed;i
 #profiles button[aria-pressed=true],#profiles button:hover{outline:2px solid var(--lilac);background:color-mix(in srgb,var(--lilac) 14%,var(--surface))}
 #profiles-note,#payment-watch,#review-purpose{line-height:1.5;overflow-wrap:anywhere}
 #payment-watch,#review-purpose{padding:.85rem;border-radius:14px;background:color-mix(in srgb,var(--lilac) 12%,var(--surface));font-variant-numeric:tabular-nums}
+body .context,body .section-head .eyebrow,body .section-head .tag:not(#phase),#view-setup .section-head .lead,#view-setup .action-panel .eyebrow{display:none}
+body .top{position:relative}
+body .top nav a[data-view]{display:inline-flex}
+body :is(#bookbar,#buyers,#giving,#split-ada,#elapsed-op,#new-bill)[hidden]{display:none!important}
+body:not(:is([data-view=setup],[data-view=checkout],[data-view=treasury])) #bookbar{display:none}
+body[data-signed] [data-connect-shortcut],body[data-signed] #connect{display:none!important}
+#bookbar{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap;margin-top:1rem}
+#bookbar select{width:min(100%,24rem);font:inherit;font-size:.9rem;min-height:42px;padding:.5rem;border-radius:12px;background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+#bookbar button,#lookup,#view-setup button{border-radius:12px}
+#main .view:not(#view-overview){padding-top:1rem}
+#main .section-head{margin:0 0 1rem}
+#main .section-head h1{font-size:clamp(1.7rem,3vw,2.65rem);margin:.25rem 0}
+#main .section-head p.lead{font-size:.98rem;margin:.35rem 0}
+#main .progress{margin:.5rem 0 1rem}
+#main .workspace-grid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}
+#main .workspace-grid .panel{padding:clamp(1rem,2vw,1.65rem);min-width:0;border-radius:20px}
+#main .workspace-grid h2{font-size:clamp(1.2rem,1.7vw,1.65rem);margin-top:0}
+#view-setup .panel p,#view-setup .delivery{margin-block:.6rem}
+#buyers{border-bottom:1px solid var(--line);margin-bottom:.8rem;padding-bottom:.5rem}
+#buyers #profiles-note,#directory-note{font-size:.88rem;color:var(--muted)}
+#main #wallet-balance{font-size:1.55rem;margin:.3rem 0}
+#directory{padding:1.25rem 0}
+#directory-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.75rem;overflow-wrap:anywhere}
+#directory-list article{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:1rem}
+#directory-list a{display:block;color:var(--lilac);margin-top:.55rem}
+#giving{display:block}
+#elapsed-op{white-space:nowrap;font-variant-numeric:tabular-nums}
+#statusbar{background:var(--surface);color:var(--ink)}
+body[data-working] .status-dot{animation:waitPulse .8s ease infinite alternate}
+body[data-audience=buyer] #view-checkout :is(#issue,#cancel,#share-payment,#settle){display:none}
+@media(max-width:800px){
+ #main .workspace-grid{display:flex;flex-direction:column}
+ #main .workspace-grid .panel{width:100%}
+ #view-setup .summary:has(#buyers:not([hidden])){order:-1}
+ #view-setup .summary:has(#buyers:not([hidden]))>:not(#buyers){display:none}
+ #buyers{border:0;margin:0;padding:0}
+ #profiles button{padding:.4rem .1rem}
+ #profiles span{font-size:1.25rem}
+ #bookbar select{flex:1 1 100%}
+ body .top nav{justify-content:flex-start;flex-wrap:wrap;overflow:visible}
+ body .top nav a[data-view]{font-size:.77rem}
+ body .top{flex-wrap:wrap}
+}
+#create-option{display:flex;gap:.6rem;align-items:center;font-size:.88rem;margin:.8rem 0}
+#create-option[hidden]{display:none}
+#funding #v2{width:1.25rem;height:1.25rem;flex-shrink:0}
+#operator-tools{margin-top:1rem;overflow-wrap:anywhere}
+#operator-tools summary,#references{cursor:pointer;color:var(--lilac)}
+@media(max-width:600px){
+ #bookbar select{flex:1 1 8rem;width:8rem;min-width:0}
+ #bookbar button{padding:.4rem .55rem;font-size:.82rem}
+ #view-setup .progress{gap:.45rem}
+ #view-setup .progress li{padding:.5rem 0}
+ #view-setup #profiles-note{font-size:.8rem}
+ #main #view-setup .summary:has(#buyers:not([hidden])){padding:.75rem}
+}

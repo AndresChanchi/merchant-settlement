@@ -1,3 +1,4 @@
+import {tickets,room} from './capacity.mjs';
 import {observe} from './tracking.mjs';
 import {status} from '../../app/view';
 import {providers} from './account.mjs';
@@ -8,7 +9,11 @@ const text=(es:string,en:string)=>document.documentElement.lang==='es'?es:en;
 const query=new URLSearchParams(location.search);
 const pinned=import.meta.env.VITE_COMMUNITY_POOL?.trim();
 const relay=endpoint(import.meta.env.VITE_SPONSOR_URL?.trim(),location.origin);
-let ref=pinned||query.get('pool')||localStorage.getItem('ms:pool')||'';
+const original='b078b5fa0942e5b6dd3e3a3ffb1b28f557b07bcae3db18e75b6efa71a8cc2bc1.0';
+let ref=query.get('pool')||pinned||localStorage.getItem('ms:pool')||original;
+if(query.has('pool')&&!query.has('grant')&&query.get('pool')===(pinned||localStorage.getItem('ms:pool')||original)){
+ const clean=new URL(location.href);clean.searchParams.delete('pool');history.replaceState(null,'',clean);
+}
 const target=query.get('grant')||'';
 let working=false;
 let pollGeneration=0;
@@ -21,6 +26,21 @@ export function bindFunding(){
  const refresh=el('sponsor-status') as HTMLButtonElement;
  const link=el('sponsor-tx') as HTMLAnchorElement;
  let next:number|null=null;
+ let limit=0;
+ const make=el('v2') as HTMLInputElement;
+ const newer=()=>ref.startsWith('v2-');
+ const cap=()=>newer()?4:2;
+ const size=()=>newer()||make.checked?25:13;
+ const grant=()=>newer()?24:12;
+ const capacity=()=>make.checked?40:limit;
+ make.onchange=()=>{give.value=String(size());render()};
+ const give=el('give') as HTMLInputElement;
+ const contribution=el('pool-fund') as HTMLButtonElement;
+ give.value=String(size());
+ give.oninput=()=>render();
+ function amount(){
+  try{return tickets(give.value,capacity(),size())}catch{return 0}
+ }
  let supporting=false,version=0;
  const write=(s:string)=>{result.textContent=s};
  const announce=(s:string)=>{write(s);status(s)};
@@ -53,6 +73,7 @@ export function bindFunding(){
    const {inspectPool}=await import('../settlement/controller');
    const x=await inspectPool(ref,user?.address);
    if(id!==version)return;
+   limit=room(x.tickets,x.used);render();
    const label=text('Fondo comunitario','Community fund')+' · '+x.total+' tADA · '+x.tickets+(x.tickets===1?text(' ayuda disponible',' grant available'):text(' ayudas disponibles',' grants available'));
    say(label);reserve.classList.remove('late');
    if(ref){
@@ -61,7 +82,7 @@ export function bindFunding(){
     copy.onclick=async()=>{try{await navigator.clipboard.writeText(ref);copy.textContent='✓'}catch{copy.textContent=ref}};
     reserve.append(' ',copy);
    }
-   if(x.left!==null)reserve.append(text(' · Te quedan ',' · Remaining for you ')+x.left+'/2');
+   if(x.left!==null)reserve.append(text(' · Te quedan ',' · Remaining for you ')+x.left+'/'+cap());
    explorer.href='https://preprod.cardanoscan.io/address/'+x.address;
    explorer.textContent=text('Ver fondo en Cardano','View fund on Cardano');explorer.hidden=false;
    if(!panel.open||!user||supporting||!x.tickets||!x.left)return;
@@ -69,28 +90,34 @@ export function bindFunding(){
    for(const [wallet,name] of wallets){
     if(wallet===user.id)continue;
     const button=document.createElement('button');
-    button.textContent=text('Recibir 12 tADA con ','Get 12 test ADA via ')+name;
+    button.textContent=text('Recibir ','Get ')+grant()+text(' tADA con ',' tADA via ')+name;
     button.onclick=async()=>{
      if(working||currentUser()!==user||id!==version)return;
      working=true;button.disabled=true;render();
      write(text('Revisa y firma con la wallet que aporta el colateral.','Review and sign with the wallet providing collateral.'));
      try{
       const api=await import('../settlement/controller');
-      const tx=await api.poolTransaction(ref,user,user.address,wallet,3-x.left!);
+      const tx=await api.poolTransaction(ref,user,user.address,wallet,cap()+1-x.left!);
       if(!tx){write('');return}
       write(text('Enviada. Verificando en Cardano…','Submitted. Checking Cardano…')+' '+tx.hash);
       link.hidden=false;link.href='https://preprod.cardanoscan.io/transaction/'+tx.hash;link.textContent=text('Ver transacción','View transaction');
       status(result.textContent!);
-      if(await observe(()=>api.checkCredit(user.address,tx.hash),sleep)){
-       confirmed(text('Cardano confirmó 12 tADA.','Cardano confirmed 12 test ADA.'));
+      if(await observe(()=>api.checkCredit(user.address,tx.hash,newer()),sleep)){
+       localStorage.removeItem('ms:track:'+tx.hash);
+       confirmed(text('Cardano confirmó ','Cardano confirmed ')+grant()+' tADA');
       }else announce(text('Pendiente. Comprueba antes de repetir. ','Pending. Check before retrying. ')+tx.hash);
-     }catch(e){announce(e instanceof Error?e.message:'Preprod')}
+     }catch(e){
+   const msg=e instanceof Error?e.message:'Preprod';
+   announce(/declined|user cancel/i.test(msg)?text('Firma rechazada. Revisa las ventanas de tu wallet.','Signature declined. Check your wallet windows.'):
+    /collateral/i.test(msg)?text('Prepara 5 tADA en tu cuenta y espera la confirmación.','Prepare 5 tADA in your account and wait for confirmation.'):msg);
+  }
      finally{working=false;button.disabled=false;render()}
     };
     fallback.append(button);
    }
    if(!automatic()&&!fallback.children.length)hint.textContent=text('Sin ejecutor activo. Usa el faucet oficial o abre una wallet de prueba con fondos.','No active executor. Use the official faucet or enable a funded test wallet.');
   }catch{
+   if(id===version){limit=0;render()}
    if(id===version)say(text('Fondo sin verificar · revisa la red y la referencia ','Unverified pool · check network and reference ')+ref.slice(0,10)+'…');
   }finally{clearInterval(timer)}
  }
@@ -99,12 +126,28 @@ export function bindFunding(){
   el('fund-back').textContent=text('Volver a mi cuenta','Back to account');
   el('pool-execute').hidden=!supporting||!ref||!/^addr_test1[a-z0-9]{50,115}$/.test(target)||query.get('pool')!==ref;
   el('pool-fund').hidden=!supporting;
-  el('pool-fund').textContent=ref?text('Aportar 13 tADA','Contribute 13 tADA'):text('Crear fondo con 23 tADA','Start fund with 23 tADA');
+  el('giving').hidden=!supporting;
+  el('operator-tools').hidden=!supporting;
+  el('operator-label').textContent=text('Financiar a un ejecutor','Fund an operator');
+  el('operator-note').textContent=text('Pega la dirección de tu ejecutor de Preprod. El titular controla estos fondos. No es una donación al contrato.','Enter your Preprod operator address. Its owner controls these funds. This is separate from the pool.');
+  el('operator-send').textContent=text('Revisar envío de 20 + 5 tADA','Review 20 + 5 tADA transfer');
+  el('create-option').hidden=!supporting;
+  el('v2-copy').textContent=text('Crear otro fondo V2 · 24 tADA por ayuda · hasta 4 por cuenta','Create a new V2 pool · 24 tADA per grant · up to 4 per account');
+  make.disabled=working;give.disabled=working;
+  give.max=String(size()*capacity());give.min=give.step=String(size());
+  el('giving-label').textContent=text('Aporte en tADA · múltiplos de ','Contribution in tADA · multiples of ')+size()+text(' · máximo ',' · max ')+size()*capacity();
+  contribution.textContent=(make.checked?text('Crear fondo · ','Create pool · '):text('Aportar ','Contribute '))+(amount()?Number(give.value)+(make.checked?10:0)+' tADA':'');
+  contribution.disabled=working||!amount();
+  el('split-ada').hidden=!supporting;
+  el('split-ada').textContent=text('Preparar 5 tADA en mi cuenta','Prepare 5 tADA in my account');
   el('faucet').hidden=supporting;
-  hint.textContent=supporting?(ref?text('12 tADA para quien recibe y 1 para ejecutar.','12 test ADA for the recipient and 1 for execution.'):text('10 tADA quedan bloqueados. 13 cubren una ayuda.','10 tADA stay locked. 13 fund one grant.')):
-   automatic()?'':text('Sin ejecutor automático. Otra wallet con fondos puede firmar la entrega sin cambiar tu sesión.','No automatic executor. A funded wallet can sign the grant without switching accounts.');
+  hint.textContent=supporting?(make.checked?text('La creación bloquea 10 tADA adicionales. Guarda la referencia del nuevo fondo. El fondo anterior sigue intacto.','Creation locks an additional 10 tADA. Save the new reference. The original fund stays intact.'):
+   text('Cada aporte cubre una ayuda y 1 tADA para ejecutarla. Si falta garantía, separa 5 tADA en tu cuenta.','Each ticket covers a grant and 1 tADA for execution. If collateral is missing, set aside 5 tADA in your account.')):
+   automatic()?'':text('Otra cuenta con fondos puede firmar la ayuda sin cambiar tu sesión.','A funded account can sign the grant without switching your session.');
+  const info=el('sponsor-ui').querySelector('p')!;
+  info.removeAttribute('data-i18n');info.textContent=grant()+text(' tADA de prueba · 5 quedan separados como garantía.',' test ADA · 5 set aside for collateral.');
   if(!el('pool-execute').hidden)hint.append(' · '+target);
-  auto.textContent=next===2?text('Solicitar segunda ayuda de 12 tADA','Request second 12 tADA grant'):text('Recibir 12 tADA de prueba','Get 12 test ADA');
+  auto.textContent=newer()?text('Solicitar 24 tADA','Request 24 tADA')+(next?' · '+next+'/4':''):next===2?text('Solicitar segunda ayuda de 12 tADA','Request second 12 tADA grant'):text('Recibir 12 tADA de prueba','Get 12 test ADA');
   auto.disabled=working||next===null;
   refresh.disabled=working;
  }
@@ -123,12 +166,12 @@ export function bindFunding(){
    for(let attempt=0;attempt<4;attempt++){
     if(attempt)await sleep(2500);
     if(id!==pollGeneration||currentUser()?.address!==address)return;
-    found=await checkCredit(address,r.hash);
+    found=await checkCredit(address,r.hash,newer());
     if(id!==pollGeneration||currentUser()?.address!==address)return;
     if(found)break;
    }
    if(!found){
-    const past=await historicalCredit(address,r.hash);
+    const past=await historicalCredit(address,r.hash,newer());
     if(id!==pollGeneration||currentUser()?.address!==address)return;
     if(past){
      next=r.next;
@@ -140,7 +183,7 @@ export function bindFunding(){
     return;
    }
    next=r.next;
-   confirmed(text('Cardano confirmó 12 tADA disponibles. Puedes continuar.','Cardano shows 12 test ADA available. You can continue.'));
+   confirmed(text('Cardano confirmó ','Cardano confirmed ')+grant()+text(' tADA. Puedes continuar.',' tADA. You can continue.'));
   }
   if(r.state==='external'){write(text('El ledger registra '+r.count+' ayuda(s), incluso desde otros ejecutores.','The ledger records '+r.count+' grant(s), including from other executors.'));window.dispatchEvent(new Event('merchant-funds-updated'));}
   if(r.state==='failed')announce(text('La ejecución falló. Consulta el recibo; no se reenviará automáticamente.','Execution failed. Check the receipt; it will not be retried automatically.'));
@@ -170,7 +213,7 @@ export function bindFunding(){
  }
  function open(support=false){
   (el('account-box') as HTMLDialogElement).close();if(!working){next=null;link.hidden=true;write('')}
-  supporting=support;render();panel.show();place(panel);void update();
+  supporting=support;if(!working){make.checked=false;give.value=String(size())}render();panel.show();place(panel);void update();
   if(automatic()&&!support&&!working)void interact(undefined,true);
  }
  el('top-up').onclick=()=>open();
@@ -184,26 +227,49 @@ export function bindFunding(){
   catch{write(currentUser()!.address)}
  };
  el('fund-back').onclick=()=>{panel.close();el('account-access').click()};
+ window.addEventListener('merchant-active',async()=>{
+  const user=currentUser();if(!user)return;
+  const api=await import('../settlement/controller');
+  for(const key of Object.keys(localStorage).filter(k=>/^ms:track:[a-f0-9]{64}$/.test(k)&&localStorage.getItem(k)===user.address)){
+   const hash=key.slice(9);
+   if(await observe(()=>api.included(hash),sleep)&&currentUser()===user){
+    localStorage.removeItem(key);confirmed(text('Transacción confirmada · ','Transaction confirmed · ')+(localStorage.getItem('ms:created:'+hash)||hash.slice(0,12)));
+   }
+  }
+ });
  if(ref)void update();
  window.setInterval(()=>{if(ref&&!working&&!document.hidden&&!panel.open)void update(true)},45000);
  window.addEventListener('merchant-funds-updated',()=>void update());
  el('provider-mode').addEventListener('change',()=>{if(ref)void update()});
- for(const id of ['pool-fund','pool-execute'])el(id).onclick=async()=>{
+ for(const id of ['pool-fund','pool-execute','split-ada','operator-send'])el(id).onclick=async()=>{
   if(working||!currentUser())return;
   working=true;
   write(text('Preparando la transacción…','Building transaction…'));
   try{
    const {poolTransaction,included}=await import('../settlement/controller');
-   const receipt=await poolTransaction(ref,currentUser()!,id==='pool-execute'?target:undefined);
+   const creating=id==='pool-fund'&&make.checked;render();
+   const receipt=await poolTransaction(ref,currentUser()!,id==='pool-execute'?target:undefined,undefined,undefined,id==='pool-fund'?tickets(give.value,capacity(),size()):1,id==='split-ada',creating,id==='operator-send'?(el('operator-address') as HTMLInputElement).value.trim():undefined);
    if(!receipt){write('');return}
-   if(!ref){ref=receipt.ref;localStorage.setItem('ms:pool',ref)}
+   if(creating){
+    localStorage.setItem('ms:created:'+receipt.hash,receipt.ref);
+    make.checked=false;give.value=String(size());
+   }
    render();
-   const url=new URL(location.href);url.searchParams.set('pool',ref);history.replaceState(null,'',url);
+
    announce(text('Enviada. Verificando en Cardano… ','Submitted. Checking Cardano… ')+receipt.hash);
    if(await observe(()=>included(receipt.hash),sleep)){
-    confirmed(text('Transacción confirmada · fondo actualizado','Transaction confirmed · fund updated'));
+    localStorage.removeItem('ms:track:'+receipt.hash);
+    if(creating){
+     const url=new URL(location.href);url.search='';url.hash='overview';url.searchParams.set('pool',receipt.ref);
+     confirmed(text('Fondo V2 creado. Copia su referencia · ','V2 pool created. Copy its reference · ')+receipt.ref);
+     const a=document.createElement('a');a.href=url.href;a.textContent=text('Abrir el fondo V2','Open V2 pool');result.append(a);
+    }else confirmed(id==='operator-send'?text('Ejecutor financiado · 25 tADA','Operator funded · 25 tADA'):id==='split-ada'?text('5 tADA separados. Ya puedes aportar.','5 tADA set aside. You can contribute.'):text('Transacción confirmada · fondo actualizado','Transaction confirmed · fund updated'));
    }else announce(text('Verificación pendiente · ','Verification pending · ')+receipt.hash);
-  }catch(e){announce(e instanceof Error?e.message:'Preprod')}
+  }catch(e){
+   const msg=e instanceof Error?e.message:'Preprod';
+   announce(/declined|user cancel/i.test(msg)?text('Firma rechazada. Revisa las ventanas de tu wallet.','Signature declined. Check your wallet windows.'):
+    /collateral/i.test(msg)?text('Prepara 5 tADA en tu cuenta y espera la confirmación.','Prepare 5 tADA in your account and wait for confirmation.'):msg);
+  }
   finally{working=false;render()}
  };
  if(target)el('pool-open').textContent=text('Revisar solicitud de fondos','Review grant request');

@@ -1,18 +1,18 @@
 import {issue,restore} from './portable.mjs';
-const copy=(es,en)=>document.documentElement.lang==='es'?es:en;
+const copy=(es,en,pt,ru)=>({es,en,pt,ru})[document.documentElement.lang]??en;
 async function choose(id,prior){
  const box=document.createElement('dialog');
  box.className='sheet';
  const add=(kind,value)=>{
   const item=document.createElement(kind);item.textContent=value;box.append(item);return item;
  };
- add('h2',copy('Tu cuenta en este navegador','Your account on this browser'));
- add('p',copy('¿Ya tienes una cuenta? Usa el código que guardaste al crearla. Si nunca recibiste uno, vuelve al navegador original.','Already have an account? Use the code saved at creation. If you never received one, return to your original browser.'));
- const input=add('input','');input.type='password';input.autocomplete='off';input.placeholder='MS1.…';input.setAttribute('aria-label',copy('Código privado','Private code'));
- const recover=add('button',copy('Recuperar cuenta','Recover account'));recover.id='recover-device';
- const create=add('button',copy('Crear una dirección nueva','Create a new address'));create.id='new-device';create.hidden=!!prior;
+ add('h2',copy('Tu cuenta en este navegador','Your account on this browser',"Sua conta neste navegador", "Аккаунт в этом браузере"));
+ add('p',copy('¿Ya tienes una cuenta? Usa el código que guardaste al crearla. Si nunca recibiste uno, vuelve al navegador original.','Already have an account? Use the code saved at creation. If you never received one, return to your original browser.',"Já tem conta? Use o código salvo ao criar a conta. Se nunca recebeu um, volte ao navegador original.", "Уже есть аккаунт? Введите сохранённый код. Если кода не было, вернитесь в исходный браузер."));
+ const input=add('input','');input.type='password';input.autocomplete='off';input.placeholder='MS1.…';input.setAttribute('aria-label',copy('Código privado','Private code',"Código privado", "Личный код"));
+ const recover=add('button',copy('Recuperar cuenta','Recover account',"Recuperar conta", "Восстановить аккаунт"));recover.id='recover-device';
+ const create=add('button',copy('Crear una dirección nueva','Create a new address',"Criar novo endereço", "Создать новый адрес"));create.id='new-device';create.hidden=!!prior;
  const msg=add('p','');msg.role='status';
- const close=add('button',copy('Cancelar','Cancel'));
+ const close=add('button',copy('Cancelar','Cancel',"Cancelar", "Отмена"));
  document.body.append(box);box.showModal();
  try{
   return await new Promise((resolve,reject)=>{
@@ -24,7 +24,7 @@ async function choose(id,prior){
      const key=await restore(id,input.value.trim());
      if(prior&&key.address!==prior)throw Error();
      resolve(key);
-    }catch{msg.textContent=copy('Revisa el código y la cuenta de Google.','Check your code and Google account.');}
+    }catch{msg.textContent=copy('Revisa el código y la cuenta de Google.','Check your code and Google account.',"Confira o código e a conta Google.", "Проверьте код и аккаунт Google.");}
     finally{recover.disabled=create.disabled=false}
    };
    create.onclick=async()=>{
@@ -33,9 +33,9 @@ async function choose(id,prior){
      const result=await issue(id);
      if(!box.open)return;
      input.remove();recover.remove();create.remove();
-     msg.textContent=copy('Guarda este código privado en tu gestor de contraseñas. Solo se muestra una vez. No lo compartas. Permite recuperar la dirección con la misma cuenta y el mismo cliente de Google.','Save this private code in your password manager. Shown once. Never share it. Use the same Google account and client to recover the address.');
+     msg.textContent=copy('Guarda este código privado en tu gestor de contraseñas. Solo se muestra una vez. No lo compartas. Permite recuperar la dirección con la misma cuenta y el mismo cliente de Google.','Save this private code in your password manager. Shown once. Never share it. Use the same Google account and client to recover the address.',"Guarde este código no gerenciador de senhas. Ele aparece uma única vez. Nunca compartilhe. Use a mesma conta e o mesmo cliente Google para recuperar o endereço.", "Сохраните код в менеджере паролей. Он показывается один раз. Никому его не передавайте. Для восстановления нужен тот же аккаунт и клиент Google.");
      const code=add('textarea','');code.readOnly=true;code.id='device-code';code.value=result.code;code.rows=4;code.style.width='100%';code.spellcheck=false;code.onclick=()=>code.select();
-     const ok=add('button',copy('Ya lo guardé · Continuar','Saved · Continue'));ok.className='primary';ok.id='saved-device';ok.onclick=()=>resolve(result.key);
+     const ok=add('button',copy('Ya lo guardé · Continuar','Saved · Continue',"Já salvei · Continuar", "Код сохранён · Продолжить"));ok.className='primary';ok.id='saved-device';ok.onclick=()=>resolve(result.key);
      box.append(close);
     }catch(e){reject(e)}
    };

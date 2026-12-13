@@ -6,7 +6,7 @@ import {decodeAccount,decodeIntent} from '../deployment/recovery';
 import {requestId} from '../../../../src/merchant/request.js';
 import {selected,customerKey} from '../welcome/customers';
 import {permitted,split} from '../welcome/avatar.mjs';
-const tr=(es:string,en:string)=>document.documentElement.lang==='es'?es:en;
+import {phrase as tr} from '../../shared/i18n/phrases';
 import {social} from '../access/access';
 import {payer} from '../access/payer.mjs';
 import {readWallet,accountChanged,type WalletSession} from '../../shared/wallet-session';
@@ -136,7 +136,7 @@ function purpose(action:string,changes:Partial<Manifest>){
  };
  return labels[action]??action;
 }
-async function send(b:BuiltTx,action:string,changes:Partial<Manifest>,demo?:{signer:WalletSession['wallet'],automatic:boolean}){
+async function send(b:BuiltTx,action:string,changes:Partial<Manifest>,demo?:{signer:WalletSession['wallet'],automatic:boolean},reviewLabel?:string){
   const signing=demo?.signer??wallet;
   const initial=current();
   invariant(signing,'Session expired');
@@ -147,7 +147,7 @@ async function send(b:BuiltTx,action:string,changes:Partial<Manifest>,demo?:{sig
   note('info',`Built ${action}: ${b.txHash}; fee ${b.fee} lovelace; unsigned bytes ${entry.unsignedBytes}`);
   if(!demo?.automatic){
    const info=element('review-purpose');
-   info.hidden=false;info.textContent=purpose(action,changes);
+   info.hidden=false;info.textContent=reviewLabel??purpose(action,changes);
    try{if(!await reviewTransaction(summary)){status(t('reviewCancelled'));return false}}
    finally{info.hidden=true}
   }
@@ -230,7 +230,16 @@ run('fund',async()=>{const w=await connected();invariant(connectedKey!==current(
 run('settle',async()=>{const w=await connected();invariant(!current().lot,'Withdraw recorded lot before another settlement in this demo console');const p=protocol(w);const i=await intent(p);const b=await p.settle(i,await anchor(p),await before(i.datum.terms.expiresAt));await send(b,'settle',{phase:'settled',lot:{marker:i.datum.terms.merchant,asset:i.datum.terms.asset},lotTx:b.txHash,lotAmount:i.datum.terms.gross-i.datum.terms.gross*i.datum.terms.feeBps/10000n});});
 run('refund',async()=>{const w=await connected();const p=protocol(w);const i=await intent(p);await send(await p.refund(i,await after(i.datum.terms.expiresAt)),'refund',{phase:'refunded'});});
 run('cancel',async()=>{const w=await connected();const p=protocol(w);const i=await intent(p);await send(await p.cancel(i,await after(i.datum.terms.expiresAt)),'cancel',{phase:'cancelled'});});
-run('withdraw',async()=>{const w=await connected();onlyMerchant();const p=protocol(w);const a=await anchor(p);const {lot,lotTx}=current();invariant(lot&&lotTx,'No recorded treasury lot');const xs=(await provider.fetchAddressUTxOs(p.scripts.treasuryAddress,assetUnit(lot.asset))).filter(x=>x.input.txHash===lotTx);invariant(xs.length===1,'Expected one unspent settlement lot');await send(await p.withdraw(a,[{datum:lot,utxo:xs[0]!}],[connectedKey],connectedKey),'withdraw',{lot:undefined,lotTx:undefined,lotAmount:undefined});});
+run('withdraw',async()=>{const w=await connected();onlyMerchant();const p=protocol(w);const a=await anchor(p);const {lot,lotTx}=current();invariant(lot&&lotTx,'No recorded treasury lot');const xs=(await provider.fetchAddressUTxOs(p.scripts.treasuryAddress,assetUnit(lot.asset))).filter(x=>x.input.txHash===lotTx);invariant(xs.length===1,'Expected one unspent settlement lot');
+ const use=document.querySelector<HTMLInputElement>('#rule-use')?.checked;
+ const total=current().lotAmount!;
+ const address=use?field('rule-to').trim():'';
+ const rule=use?{ref:lotTx,total,partner:paymentKey(address),address,pct:BigInt(field('rule-pct'))}:undefined;
+ const tx=await p.withdraw(a,[{datum:lot,utxo:xs[0]!}],[connectedKey],connectedKey,rule);
+ const share=rule?total*rule.pct/100n:0n;
+ const label=rule?share+' MS-TEST + 2 tADA → '+address+' · '+(total-share)+' MS-TEST → '+connectedKey+' · '+lotTx:undefined;
+ await send(tx,'withdraw',{lot:undefined,lotTx:undefined,lotAmount:undefined},undefined,label);
+});
 // One operator-approved transaction funds all three isolated demo actors.
 run('fund-demo-actors',async()=>{
   invariant(['127.0.0.1','localhost'].includes(location.hostname),'Local operator only');
@@ -577,7 +586,9 @@ async function financeAccount(){
  invariant(fresh.address===user.address&&currentUser()===user,'Account changed');
  return {fresh,k,user};
 }
-export async function financeSnapshot(){
+export {externalPools} from '../../../../src/merchant/minswap.js';
+import {loans} from '../../../../src/merchant/advance.js';
+export async function financeSnapshot(withLoans=false){
  const {user,fresh}=await financeAccount();
  const assets=new Map<string,bigint>();
  for(const u of fresh.utxos)for(const a of u.output.amount){
@@ -601,7 +612,9 @@ export async function financeSnapshot(){
  let available=true,rows:Position[]=[];
  try{rows=await positions(provider)}catch{available=false}
  invariant(currentUser()===user,'Account changed');
- return {user,owner:paymentKey(user.address),assets,rows,available,pending,quote,splitIncome,units,paymentKey,
+ const debts=withLoans?await loans(provider,paymentKey(user.address)).catch(()=>null):[];
+ const now=withLoans?await chainTime(provider):0;
+ return {user,owner:paymentKey(user.address),debts,now,assets,rows,available,pending,quote,splitIncome,units,paymentKey,
   ada:fresh.utxos.reduce((n,u)=>n+qty(u,'lovelace'),0n)};
 }
 export async function executeFinance(plan:Plan,summary:string,expected:ReturnType<typeof currentUser>){

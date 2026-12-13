@@ -271,3 +271,5 @@ must match the requested slot. Only this optional HTTP adapter needs an operator
 ## Preprod treasury experiment
 
 Open **DeFi · Preprod** from your account for fully funded credits, a native two-way MS-TEST market, individual liquidity positions and percentage distributions. See the [rules and walkthrough](spec/finance.md). Public network acceptance is pending.
+
+The home screen offers a wallet-free swap simulation in English, Spanish, Portuguese and Russian. The treasury also supports fixed-term test loans and a read-only Minswap V2 market preview. Select the partner option on a settled invoice to divide the proceeds in one approved withdrawal.

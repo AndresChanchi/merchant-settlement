@@ -3,7 +3,7 @@ import {element} from '../../app/view';
 import {current,journal} from '../deployment/journal';
 const profiles=['Luna','Nico','Sol'];
 const icons=['🧑🏽‍🎨','👨🏻‍🍳','👩🏿‍💻'];
-const tr=(es:string,en:string)=>document.documentElement.lang==='es'?es:en;
+import {phrase as tr} from '../../shared/i18n/phrases';
 let selection:{address:string,index:number,merchant:string}|undefined;
 let revision=0;
 export async function customerKey(merchant:string,index:number,existing=false){

@@ -11,3 +11,43 @@
 #finance small{color:var(--signal);font:600 .78rem var(--mono)}
 #finance button{white-space:normal;overflow-wrap:anywhere;max-width:100%}
 #finance p:empty{display:none}
+#finance{width:min(95vw,610px);padding:clamp(16px,3vw,30px);border-radius:26px;box-shadow:0 25px 85px #09082555}
+#finance header small{margin-right:auto}
+#finance header button,#finance .quick{padding:6px 10px;font-size:.78rem;border-radius:20px}
+#finance h2{font-size:clamp(1.6rem,5vw,2.15rem);letter-spacing:-.045em}
+#finance #finance-summary{margin-top:-10px}
+#finance>nav{border:1px solid var(--line);background:var(--paper);padding:4px;border-radius:16px}
+#finance nav button{border:0;border-radius:12px;min-width:fit-content}
+#finance nav [aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#finance section{padding:0;gap:10px;margin:0}
+#finance section h3{font-size:1.2rem;letter-spacing:-.03em}
+#finance section label,#finance section p{margin:0}
+#finance section label:has(input:not([type=checkbox])),#finance section label:has(select),#finance .trade-card{padding:14px 16px;background:var(--paper);border:1px solid var(--line);border-radius:18px}
+#finance section input:not([type=checkbox]),#finance section select{border:0;margin:4px 0 0;padding:3px;font-size:1rem;text-overflow:ellipsis}
+#finance section input:is(#finance-amount,#finance-tokens,#finance-pct){font-size:1.65rem;font-weight:700}
+#finance section label:focus-within{border-color:var(--signal)}
+#finance .quick{justify-self:start}
+#finance output{border-left:3px solid var(--signal);font-size:.86rem}
+#finance .primary{background:var(--pop);color:#241a23;border-radius:15px;min-height:50px;font-size:1rem}
+#finance .trade-card strong{font-size:1.8rem;letter-spacing:-.04em}
+#finance .trade-arrow{margin:-24px auto;z-index:1;border-radius:100%;width:38px;line-height:38px;text-align:center;background:var(--pop);color:#211727}
+#finance details{border-radius:14px;background:var(--soft);padding:12px;font-size:.87rem}
+#finance summary{cursor:pointer;font-weight:650}
+#finance details p{padding:10px 0}
+#finance details code,#review-purpose{overflow-wrap:anywhere}
+#try-market{border:0;background:none;padding:0;color:var(--signal);font-weight:bold}
+#rule-panel:not(:empty){padding:14px;background:var(--soft);border-radius:14px;margin:14px 0}
+#rule-panel input[type=checkbox]{width:auto;margin-right:.65rem}
+#rule-panel input[type=range]{width:100%;accent-color:var(--signal)}
+#rule-panel output{display:block;font-weight:600}
+.top .languages button{padding:5px;min-width:32px}
+html:is([lang=pt],[lang=ru]) .intro h1{font-size:clamp(2.25rem,5vw,5rem);overflow-wrap:anywhere}
+@media(max-width:680px){
+ .top .utilities{gap:5px}
+ .top .languages{display:grid;grid-template-columns:repeat(2,1fr)}
+ .top .languages button{font-size:10px;min-width:26px;padding:0;min-height:20px;height:21px}
+ .top #account-access{max-width:26vw;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;padding:8px}
+ #finance header button{font-size:.71rem;padding:6px}
+ #finance>nav button{font-size:.76rem}
+ #finance>nav{display:grid;grid-template-columns:repeat(3,1fr)}
+}

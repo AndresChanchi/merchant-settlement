@@ -44,13 +44,13 @@ import {currentUser} from './features/access/access';
 const customer=element('customer') as HTMLInputElement;
 function guide(){
  const es=document.documentElement.lang==='es';
- element('paste-customer').textContent=es?'Pegar dirección del cliente':'Paste customer address';
+ element('paste-customer').textContent=es?'Pegar dirección del cliente':root.lang==='pt'?'Colar endereço do cliente':root.lang==='ru'?'Вставить адрес покупателя':'Paste customer address';
  const out=element('customer-check');
  try{
   const to=destination(customer.value,currentUser()?.address);
-  out.textContent=(es?'Destino pendiente de revisión · ':'Review recipient · ')+to.slice(0,12)+'…'+to.slice(-8);
+  out.textContent=(es?'Destino pendiente de revisión · ':root.lang==='pt'?'Conferir destinatário · ':root.lang==='ru'?'Проверьте адрес · ':'Review recipient · ')+to.slice(0,12)+'…'+to.slice(-8);
   customer.value=to;
- }catch{out.textContent=customer.value?(es?'Usa otra dirección de prueba.':'Use another test address.'):''}
+ }catch{out.textContent=customer.value?(es?'Usa otra dirección de prueba.':root.lang==='pt'?'Use outro endereço de teste.':root.lang==='ru'?'Укажите другой адрес.':'Use another test address.'):''}
 }
 element('paste-customer').onclick=async()=>{
  try{customer.value=await navigator.clipboard.readText();guide()}
@@ -71,7 +71,8 @@ function labels(){
   'return-home':['← Volver al inicio','← Back home'],
   'references':['Identificadores','Identifiers']
  };
- for(const [id,names] of Object.entries(items))element(id).textContent=names[es?0:1];
+ const extra:Record<string,string[]>={pt:['+ Loja','+ Fatura','Lojas na Preprod →','Lojas registradas','← Voltar','Identificadores'],ru:['+ Магазин','+ Счёт','Магазины Preprod →','Всего магазинов','← Назад','Идентификаторы']};
+ Object.entries(items).forEach(([id,names],n)=>element(id).textContent=extra[root.lang]?.[n]??names[es?0:1]);
 }
 labels();
 document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',labels));

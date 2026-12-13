@@ -6,7 +6,7 @@ import {providers} from './account.mjs';
 import {element as el} from '../../app/view';
 import {currentUser,place,currentBalance} from './access';
 import {endpoint,request} from './sponsor.mjs';
-const text=(es:string,en:string)=>document.documentElement.lang==='es'?es:en;
+import {phrase as text} from '../../shared/i18n/phrases';
 const query=new URLSearchParams(location.search);
 const pinned=import.meta.env.VITE_COMMUNITY_POOL?.trim();
 const contract=(import.meta.env.VITE_SAPPHIRE_CONTRACT||'').trim();
@@ -345,6 +345,7 @@ export function bindFunding(){
    }
   }
  });
+ document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',()=>{if(ref&&!working)void update()}));
  if(ref)void update();
  window.setInterval(()=>{if(ref&&!working&&!document.hidden&&!panel.open)void update(true)},45000);
  window.addEventListener('merchant-funds-updated',()=>void update());

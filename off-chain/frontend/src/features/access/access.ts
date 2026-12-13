@@ -29,7 +29,7 @@ function end(){
  location.reload();
 }
 function status(message:string){el('login-info').textContent=message}
-const copy=(es:string,en:string)=>document.documentElement.lang==='es'?es:en;
+import {phrase as copy} from '../../shared/i18n/phrases';
 const secret=(import.meta.env.VITE_GOOGLE_CLIENT_SECRET??'').trim();
 function start(){
  const slot=el('google-button');

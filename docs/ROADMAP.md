@@ -75,7 +75,7 @@ bounded delegation for recovery. Do not put a JWT or email on chain.
 
 ## Treasury and production
 
-The [treasury experiment](../spec/finance.md) implements isolated fully funded vouchers, an internal constant-product exchange, individual pools and explicit two-way distributions. Preprod confirmation, external routing, lending and automated invoice splits remain open.
+The [treasury experiment](../spec/finance.md) implements isolated fully funded vouchers, an internal constant-product exchange, individual pools and explicit two-way distributions. A separate validator supports fixed-term bilateral test loans. A signed withdrawal can also split a single settlement. Minswap V2 is read-only. Preprod acceptance, routed swaps and unattended distributions remain open.
 
 
 Add transferable backed credits only after proving issuance, redemption,

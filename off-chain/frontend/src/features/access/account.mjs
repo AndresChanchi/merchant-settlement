@@ -1,9 +1,9 @@
 export function balanceLabel(coins,language){
- if(coins===undefined)return language==='es'?'Saldo por verificar':'Balance unavailable';
- if(coins===0n)return language==='es'?'Sin fondos':'No funds';
+ if(coins===undefined)return language==='es'?'Saldo por verificar':language==='pt'?'Saldo indisponível':language==='ru'?'Баланс недоступен':'Balance unavailable';
+ if(coins===0n)return language==='es'?'Sin fondos':language==='pt'?'Sem saldo':language==='ru'?'Нет средств':'No funds';
  const whole=(coins/1000000n).toLocaleString(language);
  const fractional=String(coins%1000000n).padStart(6,'0').replace(/0+$/,'');
- return whole+(fractional?(language==='es'?',':'.')+fractional:'')+' tADA';
+ return whole+(fractional?(language==='en'?'.':',')+fractional:'')+' tADA';
 }
 
 export function providers(registry){

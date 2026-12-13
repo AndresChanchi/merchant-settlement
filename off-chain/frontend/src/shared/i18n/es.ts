@@ -1,5 +1,6 @@
 import type { TranslationKey } from "./en";
 export const es : Record<TranslationKey, string> = {
+  manageStep: "Reparte ingresos o cambia tokens.",
   sell: "Quiero cobrar",
   buy: "Quiero pagar",
   example: "Recibo de ejemplo",
@@ -33,9 +34,9 @@ export const es : Record<TranslationKey, string> = {
   confirmedVoucher: "Confirmado",
   goGoogle: "Primero inicia sesión con Google",
   login: "Iniciar sesión",
-  leadOne: "Cada venta,",
-  leadTwo: "en orden.",
-  promise: "Comparte un enlace de cobro. Tu cliente aprueba el importe y el contrato separa tus ingresos de la comisión.",
+  leadOne: "Cobra hoy.",
+  leadTwo: "Decide qué sigue.",
+  promise: "Entra con Google y cobra por enlace en Cardano. Reparte ingresos, cambia tokens o aporta liquidez. Sin instalar una billetera.",
   tryNow: "Práctica",
   beginReal: "Usar fondos de prueba",
   proofLink: "Recibos",

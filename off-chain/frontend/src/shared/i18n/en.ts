@@ -1,4 +1,5 @@
 export const en = {
+  manageStep: "Split proceeds or swap tokens.",
   sell: "Collect a payment",
   buy: "Pay an invoice",
   example: "Sample receipt",
@@ -32,9 +33,9 @@ export const en = {
   confirmedVoucher: "Confirmed",
   goGoogle: "Sign in with Google first",
   login: "Sign in",
-  leadOne: "Every sale,",
-  leadTwo: "accounted for.",
-  promise: "Send a payment link. Your customer approves the amount and the contract separates your proceeds from the fee.",
+  leadOne: "Get paid.",
+  leadTwo: "Put it to work.",
+  promise: "Sign in with Google and collect payments on Cardano with a link. Split your proceeds, swap tokens or provide liquidity. No wallet extension needed.",
   tryNow: "Practice",
   beginReal: "Use test funds",
   proofLink: "Receipts",

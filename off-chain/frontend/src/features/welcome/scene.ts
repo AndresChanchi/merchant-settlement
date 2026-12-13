@@ -1,3 +1,4 @@
+import {phrase} from '../../shared/i18n/phrases';
 import {element as el} from '../../app/view';
 
 function surface(id:string){
@@ -27,9 +28,9 @@ export function welcome(){
   const picker=el('journey-mode') as HTMLSelectElement;
   picker.value=picker.value==='history'?'practice':'history';
   picker.dispatchEvent(new Event('change'));
-  el('proof-link').textContent=picker.value==='history'?(document.documentElement.lang==='es'?'Practicar':'Practice'):(document.documentElement.lang==='es'?'Ver recibos':'View receipts');
+  el('proof-link').textContent=picker.value==='history'?(phrase('Practicar','Practice','Praticar','Тренировка')):(phrase('Ver recibos','View receipts','Ver recibos','Чеки'));
  };
- roles.addEventListener('close',()=>{el('proof-link').textContent=document.documentElement.lang==='es'?'Ver recibos':'View receipts'});
+ roles.addEventListener('close',()=>{el('proof-link').textContent=phrase('Ver recibos','View receipts','Ver recibos','Чеки')});
  roles.querySelectorAll('button[data-demo-role]').forEach(b=>b.addEventListener('click',()=>roles.close(),true));
  const field=surface('field');
  let mouseX=-500,mouseY=-500,dx=0,dy=0,last=0;
@@ -62,7 +63,7 @@ export function welcome(){
     bg.globalAlpha=.34;bg.stroke();bg.setLineDash([]);
    }
   }
-  const phase=Math.floor(t/3)%3;
+  const phase=Math.floor(t/3)%4;
   if(el('timeline').dataset.phase!==String(phase))el('timeline').dataset.phase=String(phase);
  }
  requestAnimationFrame(draw);

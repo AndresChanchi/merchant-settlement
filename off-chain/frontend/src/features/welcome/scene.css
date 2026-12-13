@@ -80,7 +80,7 @@ body[data-view=overview] .context{display:none}
 #timeline{list-style:none;counter-reset:item;padding:0;margin:0;display:grid;gap:1rem}
 #timeline li{display:flex;align-items:center;gap:.75rem;font-size:.94rem;line-height:1.35}
 #timeline li::before{counter-increment:item;content:counter(item);background:#e9dbca;border-radius:50%;display:grid;place-content:center;min-width:1.7rem;height:1.7rem}
-#timeline[data-phase="0"] li:first-child::before,#timeline[data-phase="1"] li:nth-child(2)::before,#timeline[data-phase="2"] li:last-child::before{color:white;background:#633cc6}
+#timeline[data-phase="0"] li:first-child::before,#timeline[data-phase="1"] li:nth-child(2)::before,#timeline[data-phase="2"] li:nth-child(3)::before,#timeline[data-phase="3"] li:last-child::before{color:white;background:#633cc6}
 #sell{background:var(--pop);color:#251529;border:0}
 .utilities10{display:flex;align-items:center;gap:.7rem;padding:1rem 0;border-top:1px solid var(--line);flex-wrap:wrap;color:var(--muted)}
 .utilities10 #pool-open{margin-right:auto;color:var(--lilac)}

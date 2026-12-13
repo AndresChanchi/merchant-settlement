@@ -1,4 +1,10 @@
 export function paymentHint(phase, demo, language) {
+  if(language==='pt'||language==='ru'){
+    const pt=language==='pt';
+    if(phase==='open')return demo?(pt?'O cliente de teste paga automaticamente.':'Учебный покупатель заплатит автоматически.'):(pt?'Envie a fatura. O cliente aprova na própria conta.':'Передайте счёт. Покупатель подтверждает платёж сам.');
+    if(phase!=='funded')return '';
+    return (demo?(pt?'O cliente de teste já pagou.':'Учебный покупатель уже заплатил.'):(pt?'O cliente já pagou.':'Покупатель уже заплатил.'))+(pt?' A liquidação credita sua loja sem nova cobrança.':' Зачислите выручку в казну. Повторной оплаты не будет.');
+  }
   const es = language === 'es';
   if (phase === 'open') return demo
     ? (es ? 'El avatar pagará automáticamente desde su cuenta de prueba.' : 'The avatar will pay automatically from its test account.')

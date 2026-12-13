@@ -2,6 +2,18 @@ import receipt from '../../../../src/merchant/receipt.json';
 import { split, parseAmount } from '../../../../src/accounting/fees.js';
 
 const labels = {
+  pt:{
+   title:'Pagamento na Preprod',back:'Fechar',next:'Próximo recibo',reset:'Recomeçar',
+   names:['Emitir','Pagar','Liquidar','Retirar'],actors:['Loja','Cliente','Operador','Loja'],
+   notes:['A loja reservou 6 tADA. O cliente ainda não pagou.','O cliente reservou 10.000 MS-TEST para o pedido.','O operador pagou a taxa de rede. A loja recebeu 9.900 unidades e o protocolo recebeu 100. A reserva foi devolvida.','A loja retirou 9.900 unidades.'],
+   view:'Abrir transação',fee:'Taxa de rede',sum:'Quatro operações',history:'Exemplo histórico sem assinatura ou pagamento.',estimate:'Testar outro valor',rate:'Taxa em pontos base (0–200)',gross:'Unidades de teste',invalid:'Digite inteiros válidos.',net:'Tesouraria',cost:'Taxa do protocolo'
+  },
+  ru:{
+   title:'Платёж в Preprod',back:'Закрыть',next:'Следующий чек',reset:'Сначала',
+   names:['Счёт','Оплата','Расчёт','Вывод'],actors:['Магазин','Покупатель','Оператор','Магазин'],
+   notes:['Магазин зарезервировал 6 tADA. Покупатель ещё не платил.','Покупатель внёс 10 000 MS-TEST по счёту.','Оператор оплатил сеть. Магазин получил 9900 единиц, протокол получил 100. Резерв возвращён.','Магазин вывел 9900 единиц.'],
+   view:'Открыть транзакцию',fee:'Комиссия сети',sum:'Четыре операции',history:'Платёж из истории. Подпись и оплата не нужны.',estimate:'Изменить сумму',rate:'Базисные пункты (0–200)',gross:'Тестовые единицы',invalid:'Введите целые числа.',net:'Казна',cost:'Комиссия протокола'
+  },
   en: {
     title:'Recorded Preprod payment',back:'Close',next:'Next receipt',reset:'Start again',
     names:['Issue','Fund','Settle','Withdraw'], actors:['Merchant','Customer','Relayer','Merchant'],
@@ -29,7 +41,7 @@ dialog.id='receipts';
 dialog.setAttribute('aria-labelledby','receipt-title');
 document.body.append(dialog);
 export function replay(role:string){
-  const l=labels[document.documentElement.lang==='es'?'es':'en'];
+  const l=labels[document.documentElement.lang as keyof typeof labels]??labels.en;
   let index=role==='customer'?1:role==='relayer'?2:0;
   dialog.innerHTML=`<div class="section-head"><h2 id="receipt-title">${l.title}</h2><button id="close-proof">${l.back}</button></div>
     <p>${l.history}</p><div class="steps"></div><article aria-live="polite"><h3></h3><p></p><a target="_blank" rel="noopener noreferrer"></a><p></p></article>

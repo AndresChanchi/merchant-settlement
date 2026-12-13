@@ -10,6 +10,7 @@ export function route(){
   showView('overview');
   try{
     const r=readRequest(hash);
+    sessionStorage.setItem('ms:checkout-link',hash);
 
     for(const [field,value] of Object.entries(r)){
       (element('recover-'+field) as HTMLInputElement).value=value;
@@ -25,6 +26,7 @@ export function share(){
     if(journal.pending||!m.account||!m.intent||!m.settings||m.phase!=='open')return;
     const url=new URL(location.href);url.search='';url.username='';url.password='';
     url.hash=requestId({policy:m.settings.policyId,address:m.settings.address,merchant:m.account.marker,payment:m.intent.terms.marker});
+    sessionStorage.setItem('ms:checkout-link',url.hash);
     try{await navigator.clipboard.writeText(url.href);status(t('copied'));}
     catch{window.prompt(t('copyFallback'),url.href);}
   });

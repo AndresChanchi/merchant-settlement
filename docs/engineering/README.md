@@ -322,3 +322,11 @@ See [finance](../../spec/finance.md). Build Aiken and bundle the blueprint befor
 Keep DEMETER_API_KEY on the local development host. The static site can use public Koios. Never prefix provider credentials with VITE_ or put them into published URLs.
 
 Run the advance Aiken suite and the terms, desk and journey Node tests after rebuilding the blueprint. The finance emulator covers repayment and post-deadline seizure. The browser fixture checks four languages and the unsigned swap practice. Keep the fixed-term loan validator separate from existing deposits. See [finance](../../spec/finance.md) for the threat model and scope.
+
+## Checkout and static release
+
+The merchant copies the open invoice link to the original token recipient. A customer opens the link with the funded account and checks the merchant and amount before signing. The link encodes public references. The original token recipient is a local hint. The funded datum records the actual payer key. Compare all terms via the canonical ABI. On the merchant account refresh the funded invoice, settle it, then select Treasury. Withdrawing can split that invoice. Split in the wallet panel makes a separate final payment.
+
+The inline desk reuses account data during navigation and checks fresh inputs before signing. Legacy advances and new base-address advances have distinct scripts. Run the advance_base suite, both emulator paths and the browser fixture. Automatic receipt checks stop after bounded attempts. Preserve uncertain transaction hashes and reconcile the existing transaction manually. Never clear an unresolved journal to repeat a payment.
+
+See [the release operator](../../tools/irys-publisher/README.md) for the static build and publication checks.

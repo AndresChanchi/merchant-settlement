@@ -8,7 +8,7 @@ import {bindRoleDemo} from './features/role-demo/client';
 import {applyLanguage,setLanguage,t} from './shared/i18n';
 import {note,copyNotes,clearNotes,safeError} from './shared/diagnostics';
 import {element,renderView,showView,status} from './app/view';
-import {journal,encode,restoreJournal} from './features/deployment/journal';
+import {current,journal,encode,restoreJournal} from './features/deployment/journal';
 import {bindFunding} from './features/access/funding';
 let engine:Promise<typeof import('./features/settlement/controller')>|undefined;
 let loading=false;
@@ -84,3 +84,13 @@ void storeCount();
 
 import {bindDesk} from './features/finance/desk';
 bindDesk();
+
+const locale=element('locale');
+function languageLabel(){locale.textContent=root.lang.toUpperCase()+' ▾'}
+languageLabel();
+document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',()=>{
+ languageLabel();locale.closest('details')!.open=false;locale.focus();
+}));
+document.addEventListener('pointerdown',e=>{if(!locale.parentElement!.contains(e.target as Node))locale.closest('details')!.open=false});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&locale.closest('details')!.open){locale.closest('details')!.open=false;locale.focus()}});
+element('to-bill').onclick=()=>showView(current().account?'checkout':'setup');

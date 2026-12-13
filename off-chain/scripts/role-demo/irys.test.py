@@ -15,7 +15,8 @@ def token(client,nonce):
  return msg+'.'+enc(key.sign(msg.encode(),padding.PKCS1v15(),hashes.SHA256()))
 root=Path('frontend/dist').resolve()
 site='https://gateway.irys.xyz'
-url=site+'/manifest/'
+prefix='/GtNmfzjLyLc7WTXskAprNyBUfzW8KdENLWfN2AE6kXKD/'
+url=site+prefix
 sponsor=ed25519.Ed25519PrivateKey.from_private_bytes(bytes([42])*32)
 pub=sponsor.public_key().public_bytes_raw().hex()
 bank='addr_test1vqwlka9ge0x6y4xxtdwatk2alz0kpv5tz80ymgk76w7plxcke422n'
@@ -25,7 +26,7 @@ def route(r):
  h={'access-control-allow-origin':'*','access-control-allow-headers':'content-type','access-control-allow-methods':'POST, GET, OPTIONS'}
  if r.request.method=='OPTIONS':return r.fulfill(status=204,headers=h)
  if r.request.url.startswith(url):
-  p=(root/(u.path[len('/manifest/'):] or 'index.html')).resolve()
+  p=(root/(u.path[len(prefix):] or 'index.html')).resolve()
   if root not in p.parents or not p.is_file():return r.abort()
   return r.fulfill(path=p)
  if u.hostname=='accounts.google.com':
@@ -76,6 +77,7 @@ with sync_playwright() as pw:
  p.goto(url)
  for lang in ('ru','pt','es','en'):
   p.set_viewport_size(dict(width=360 if lang in ('ru','es') else 1280,height=800))
+  p.click('#locale')
   p.click('[data-lang='+lang+']')
   assert p.evaluate('document.documentElement.scrollWidth<=innerWidth && document.documentElement.lang')==lang
   p.click('#try-market')
@@ -117,7 +119,10 @@ with sync_playwright() as pw:
  expect(p.locator('#finance-review')).to_be_disabled()
  p.fill('#finance-amount','7')
  expect(p.locator('#finance-review')).to_be_enabled()
+ assert p.evaluate("location.hash==='#treasury' && document.querySelector('#view-treasury #finance')!==null")
  p.click('#finance-swap')
+ expect(p.locator('#finance')).to_contain_text('Trade in any store')
+ assert p.locator('#finance-summary').inner_text().find('100 tADA')>=0
  expect(p.locator('#finance-review')).to_be_disabled()
  p.set_viewport_size(dict(width=360,height=740))
  p.click('#finance-split')
@@ -129,6 +134,7 @@ with sync_playwright() as pw:
  expect(p.locator('#finance-preview')).to_contain_text('3000 MS-TEST')
 
  p.click('#finance-split')
+ assert p.locator("#finance").get_attribute("data-tab")=="split"
  p.fill('#finance-tokens','9900')
  p.fill('#finance-to',bank)
  expect(p.locator('#finance-preview')).to_contain_text('2970 MS-TEST')
@@ -137,5 +143,15 @@ with sync_playwright() as pw:
  p.click('#finance-loan')
  expect(p.locator('#finance-review')).to_be_disabled()
  expect(p.locator('#finance')).to_contain_text('repay 11')
- print('PASS named lender required')
+ p.fill('#finance-to','addr_test1qqfuxudkjhh33a0pq6kqnd2xddv5fyvqhp3s0mx7eam87aaqqpzpphzvnxe7dqup7xq6mrlew2mfxmnmht37kad3p2hqdnfelj')
+ expect(p.locator('#finance-review')).to_be_enabled()
+ print('PASS named base-address lender, inline treasury and pool guidance')
+ assert p.evaluate("location.pathname") == prefix
+ url='https://5qeiu4xlk222gypmfh6ctykkwmzh3mwcleilsq3gba2hj3av7vaa.devnet-1.datasprite-cdn.com'+prefix
+ p.goto(url+'#treasury')
+ expect(p.locator('#view-treasury')).to_be_visible()
+ p.goto(url+'#overview')
+ p.click('#try-market')
+ expect(p.locator('#finance')).to_contain_text('498 MS-TEST')
+ print('PASS nested gateway and CDN paths')
  browser.close()

@@ -1,3 +1,6 @@
+import {currentUser} from '../access/access';
+import {showView} from '../../app/view';
+import {pollDelay} from '../settlement/receipt.mjs';
 import {preview as simulate} from './preview.mjs';
 import type {Plan,Position} from '../../../../src/merchant/finance.js';
 import {money,parseAda} from './money.mjs';
@@ -16,11 +19,24 @@ export function bindDesk(){
  function button(label:string,click:()=>void,parent:HTMLElement=d){
   const b=make('button',label,parent);b.onclick=click;return b;
  }
+ const home=document.getElementById('desk-home')!;
+ type Snapshot=Awaited<ReturnType<typeof import('../settlement/controller').financeSnapshot>>;
+ let dirty=false;
+ d.addEventListener('input',e=>{if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)dirty=true});
+ d.addEventListener('input',e=>{if(e.isTrusted)dirty=true},true);
+ d.addEventListener('click',e=>{if(e.target instanceof Element&&e.target.closest('section'))dirty=true});
+ let snapshot:Snapshot|undefined, timer=0,attempt=0,lastHash='',demo=false;
+ const active=()=>!demo&&document.body.dataset.view==='treasury'&&!!currentUser();
+ function reset(){
+  epoch++;clearTimeout(timer);snapshot=undefined;attempt=0;lastHash='';
+  d.removeAttribute('open');d.replaceChildren();
+ }
  const launch=document.getElementById('try-market')!;
  const label=()=>launch.textContent=t('Simular un cambio →','Try a swap →','Simular uma troca →','Попробовать обмен →');
  label();document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',label));
  function tour(back:boolean){
-  epoch++;d.replaceChildren();
+  if(working)return;
+  reset();demo=true;document.body.append(d);
   if(!d.open)d.showModal();
   const header=make('header');
   make('small',t('DEMO · Sin firma','DEMO · No signing','DEMO · Sem assinatura','ДЕМО · Без подписи'),header);
@@ -41,28 +57,38 @@ export function bindDesk(){
   for(let n=1;n<=5;n++)button(String(n),()=>choose(n),picks);
   choose(2);
   make('p',t('Ejemplo con 10 tADA y 3.000 tokens. Cuanto más compras, menos tokens recibes por cada tADA. La reserva conserva un 0,3 %.','Example with 10 tADA and 3,000 tokens. Larger purchases get fewer tokens per tADA. The pool keeps 0.3%.','Exemplo com 10 tADA e 3.000 tokens. Compras maiores recebem menos tokens por tADA. A reserva retém 0,3%.','Пример с 10 tADA и 3000 токенов. Чем больше покупка, тем меньше токенов за tADA. В пуле остаётся 0,3%.'));
-  button(back?t('Volver a Preprod','Back to Preprod','Voltar à Preprod','Вернуться в Preprod'):t('Terminar simulación','Finish simulation','Encerrar simulação','Завершить демо'),()=>back?void load():d.close()).className='primary';
+  button(back?t('Volver a Preprod','Back to Preprod','Voltar à Preprod','Вернуться в Preprod'):t('Terminar simulación','Finish simulation','Encerrar simulação','Завершить демо'),()=>d.close()).className='primary';
  }
  launch.onclick=()=>tour(false);
- async function load(){
-  if(working)return;
+ let engine:typeof import('../settlement/controller')|undefined;
+ async function load(force=false){
+  if(working||!active())return;
   const id=++epoch;
-  d.replaceChildren();
-  const head=make('header');
-  make('small','PREPROD · DeFi',head);
-  button(t('Cerrar','Close'),()=>d.close(),head);
-  make('h2',t('Mi tesorería','My treasury')).id='finance-title';
-  const balance=make('p',t('Consultando saldo…','Checking balance…'));balance.id='finance-summary';
-  const refresh=button('↻ '+t('Actualizar','Refresh'),()=>void load(),head);
-  try{
-   const api=await import('../settlement/controller');
-   const s=await api.financeSnapshot(tab==='loan');
-   if(id!==epoch||!d.open)return;
+  clearTimeout(timer);
+  home.append(d);d.setAttribute('open','');
+  if(snapshot?.user!==currentUser()){snapshot=undefined;d.replaceChildren()}
+  if(!d.childElementCount)make('p',t('Consultando saldo…','Checking balance…')).id='finance-summary';
+  const api=engine??(engine=await import('../settlement/controller'));
+  if(id!==epoch||!active())return;
+  function draw(s:Snapshot){
+   dirty=false;
+   d.replaceChildren();
+   const head=make('header');
+   make('small','PREPROD · DeFi',head);
+   const refresh=button('↻ '+t('Actualizar','Refresh'),()=>void load(true),head);
+   make('h2',t('Mi tesorería','My treasury')).id='finance-title';
+   const balance=make('p');balance.id='finance-summary';
    balance.textContent=s.user.name+' · '+money(s.ada)+' tADA · '+short(s.user.address);
    if(s.pending){
     make('p',t('Pendiente de verificar. Conserva esta referencia.','Awaiting verification. Keep this reference.')+' '+s.pending);
-    setTimeout(()=>{if(d.open&&id===epoch)void load()},15000);return;
+    if(lastHash!==s.pending){lastHash=s.pending;attempt=0}
+    const wait=pollDelay(attempt++);
+    if(wait!==null)timer=window.setTimeout(()=>{if(id===epoch)void load(true)},wait);
+    else make('p',t('En pausa. Usa Actualizar para verificar sin reenviar.','Paused. Refresh to check without sending again.','Em pausa. Atualize para verificar sem reenviar.','Пауза. Обновите статус без повторной отправки.'));
+    return;
    }
+   const holdings=Array.from(s.assets.entries(),([policy,n])=>n+' MS-TEST · '+short(policy));
+   if(holdings.length)make('small',holdings.join(' / '));
    const tabs=make('nav');
    for(const [k,label] of Object.entries({credit:t('Vales','Credits'),swap:t('Cambiar','Swap'),pool:t('Liquidez','Liquidity'),split:t('Repartir','Split'),loan:t('Préstamo','Loan','Crédito','Заём')})){
     const b=button(label,()=>{tab=k as Tab;void load()},tabs);
@@ -88,20 +114,29 @@ export function bindDesk(){
     return e;
    }
    const pools=s.rows.filter(r=>r.kind==='pool');
+   if(tab==='swap'&&s.available&&!pools.length){
+    make('p',t('Aún no hay reservas. Puedes usar la de cualquier comercio o abrir una con tADA y MS-TEST.','No pools yet. Trade in any store’s pool or open one with tADA and MS-TEST.','Ainda não há reservas. Use a de qualquer loja ou crie uma com tADA e MS-TEST.','Пулов пока нет. Используйте пул любого магазина или создайте свой с tADA и MS-TEST.'),form);
+    button(t('Abrir liquidez →','Go to liquidity →','Ver liquidez →','К ликвидности →'),()=>{tab='pool';void load()},form);
+   }
+   if(tab==='split')make('p',t('Es un pago definitivo desde tu saldo. Tu socio recibe su parte y tú conservas el resto. No genera deuda.','This sends a final payment from your balance. Your partner gets their share and you keep the rest. No debt is created.','É um pagamento definitivo. Seu parceiro recebe uma parte e você fica com o restante. Não gera dívida.','Это окончательный платёж. Партнёр получает свою долю, остаток остаётся у вас. Долг не возникает.'),form);
    const saved='ms:share:'+s.user.address;
    let read:()=>[Plan,string],save=()=>{};
+   if(tab==='loan'&&!s.now){
+    make('p',t('Consultando préstamos…','Checking loans…','Consultando empréstimos…','Проверяем займы…'),form);
+    return;
+   }
    if(tab==='loan'){
     const due=s.now+86400000;
-    make('small',t('Usa dos cuentas Google de prueba con direcciones addr_test1v…','Use two test Google accounts with addr_test1v… addresses','Use duas contas Google de teste com endereços addr_test1v…','Используйте два аккаунта Google с адресами addr_test1v…'),form);
+    make('small',t('Google o Eternl · Dos cuentas distintas de Preprod.','Google or Eternl · Two different Preprod accounts.','Google ou Eternl · Duas contas distintas na Preprod.','Google или Eternl · Два разных счёта Preprod.'),form);
     const terms=t('Bloqueas 15 tADA y pides 10. Si aceptan, devuelve 11 antes del vencimiento o el prestamista podrá quedarse con los 15. Puedes cancelar antes de la aceptación.','Lock 15 tADA and request 10. If funded, repay 11 before the deadline or the lender can take all 15. Cancel before acceptance.','Bloqueie 15 tADA e peça 10. Se aceito, devolva 11 antes do prazo ou o credor poderá receber os 15. Cancele antes da aceitação.','Внесите 15 tADA и запросите 10. После выдачи верните 11 до срока, иначе кредитор получит все 15. До выдачи можно отменить заявку.');
     make('p',terms,form);
     const to=field(t('Dirección de quien te presta','Lender address','Endereço do credor','Адрес кредитора'),'','to');
     make('small',t('Vence','Due','Vence','Срок')+' · '+new Date(due).toLocaleString(document.documentElement.lang),form);
-    make('p',t('Comparte tu dirección con la otra persona. Los pagos usan la clave de pago sin delegación.','Share your address with the other party. Payments use the payment key without staking.','Compartilhe o endereço. Pagamentos usam a chave sem delegação.','Передайте адрес второй стороне. Платежи используют ключ без стейкинга.'),form);
+    make('p',t('Pide al prestamista la dirección de su cuenta activa. Para aceptar, debe abrir Préstamo con esa misma cuenta. Solo quien pidió el préstamo puede devolverlo.','Ask for the lender’s active address. They open Loan with that account to accept. Only the borrower can repay.','Peça o endereço ativo do credor. Ele abre Crédito nessa conta para aceitar. Só quem pediu pode pagar a dívida.','Укажите активный адрес кредитора. Для подтверждения он открывает раздел займа с этого счёта. Погасить долг может только заёмщик.'),form);
     read=()=>{
      const lender=s.paymentKey(to.value.trim());
-     if(!s.user.address.startsWith('addr_test1v')||!to.value.trim().startsWith('addr_test1v')||lender===s.owner||s.ada<=15000000n)throw Error();
-     return [{kind:'borrow',due,lender},terms+' · '+new Date(due).toISOString()+' · '+lender];
+     if(lender===s.owner||s.ada<=15000000n)throw Error();
+     return [{kind:'borrow',due,lender,lenderAddress:to.value.trim()},terms+' · '+new Date(due).toISOString()+' · '+to.value.trim()];
     };
    }else if(tab==='credit'){
     make('p',t('Reserva tADA para ti o regala un vale. Solo el destinatario podrá canjearlo. Necesita saldo para la comisión y garantía.','Set aside tADA or gift a credit. Only the recipient can redeem it. They need funds for fees and collateral.'),form);
@@ -201,8 +236,10 @@ export function bindDesk(){
      if(hash&&plan.kind==='split')save();
      if(id!==epoch)return;
      msg.textContent=hash?t('Enviada · ','Submitted · ')+hash:t('Cancelada','Cancelled');
-     if(hash)setTimeout(()=>{if(id===epoch)void load()},500);
-    }catch(e){msg.textContent=t('Actualiza y revisa la operación. ','Refresh and check the transaction. ')+(e instanceof Error?e.message.slice(0,160):'')}
+     if(hash){snapshot=undefined;d.inert=true;setTimeout(()=>{d.inert=false;if(id===epoch)void load(true)},500)}
+    }catch(e){
+     if(localStorage.getItem('ms:finance:'+s.user.address)&&id===epoch)setTimeout(()=>{if(id===epoch)void load(true)},500);
+     msg.textContent=t('Actualiza y revisa la operación. ','Refresh and check the transaction. ')+(e instanceof Error?e.message.slice(0,160):'')}
     finally{working=false;form.inert=false;tabs.inert=false;refresh.disabled=false}
    }
    const review=button(t('Revisar operación','Review transaction'),()=>void submit(...read()),form);
@@ -225,23 +262,55 @@ export function bindDesk(){
      const line=(mine?t('Deudor','Borrower','Devedor','Заёмщик'):t('Prestamista','Lender','Credor','Кредитор'))+' · '+(r.active?t('Activo','Active','Ativo','Активен'):t('Solicitud','Request','Pedido','Заявка'))+' · '+new Date(r.due).toISOString()+' · '+(mine?r.lender:r.borrower);
      make('p',line);
      const action=r.active?(mine?s.now+20000<r.due?'repay':null:s.now>r.due+2000?'claim':null):mine?'cancel':s.now+3800000<r.due?'accept':null;
-     if(!action||!s.user.address.startsWith('addr_test1v'))continue;
+     if(!action)continue;
      const title={repay:t('Devolver 11 y recuperar 15','Repay 11 and unlock 15','Devolver 11 e recuperar 15','Вернуть 11 и получить 15'),claim:t('Reclamar garantía · 15','Claim collateral · 15','Receber garantia · 15','Забрать залог · 15'),cancel:t('Cancelar y recuperar 15','Cancel and unlock 15','Cancelar e recuperar 15','Отменить и вернуть 15'),accept:t('Prestar 10 · deuda de 11 · garantía de 15','Lend 10 · 11 due · 15 locked','Emprestar 10 · dívida de 11 · garantia de 15','Выдать 10 · долг 11 · залог 15')}[action]+' tADA';
      button(title,()=>void submit({kind:'loan',ref:r.ref,action},title+' · '+line+' · '+r.ref));
     }
    }
    const owned=s.rows.filter((r:Position)=>r.owner===s.owner&&r.kind===tab);
-   if(owned.length)make('h3',t('Mis posiciones','My positions'));
+   const rTitle=()=>tab==='pool'?t('Tus reservas de liquidez','Your liquidity pools','Suas reservas de liquidez','Ваши пулы ликвидности'):t('Tus vales disponibles','Your redeemable credits','Seus vales disponíveis','Ваши ваучеры');
+   if(owned.length)make('h3',rTitle());
    for(const r of owned){
     const line=(r.policy?t('Cerrar reserva','Close pool'):t('Canjear vale','Redeem credit'))+' · '+money(r.ada)+' tADA'+(r.policy?' + '+r.tokens+' MS-TEST · '+r.policy:'');
     button(line,()=>void submit({kind:'exit',ref:r.ref},line+' · '+r.ref));
    }
-  }catch{balance.textContent=t('Comprueba tu sesión y la conexión a Preprod.','Check your session and Preprod connection.')}
+  }
+  const cached=snapshot;
+  const usable=cached&&!cached.pending&&!force;
+  if(usable)draw(cached);
+  else if(!force&&cached)d.replaceChildren(make('p',t('Consultando préstamos…','Checking loans…','Consultando empréstimos…','Проверяем займы…')));
+  try{
+   const s=await api.financeSnapshot(tab==='loan');
+   if(id!==epoch||!active()||s.user!==currentUser()||working)return;
+   if(cached?.pending&&!s.pending)timer=window.setTimeout(()=>{if(id===epoch&&!dirty)void load(true)},5000);
+   snapshot=s;
+   const changed=!cached||cached.ada!==s.ada||cached.available!==s.available||
+    cached.assets.size!==s.assets.size||Array.from(s.assets).some(([k,v])=>cached.assets.get(k)!==v)||
+    cached.rows.map(x=>x.ref).join()!==s.rows.map(x=>x.ref).join()||
+    cached.debts?.map(x=>x.ref).join()!==s.debts?.map(x=>x.ref).join();
+   if(!usable||s.pending||(tab==='loan'&&!cached.now)||(changed&&!d.querySelector(':focus')&&!dirty))draw(s);
+   else d.querySelector('#finance-summary')!.textContent=s.user.name+' · '+money(s.ada)+' tADA · '+short(s.user.address);
+  }catch{
+   if(id!==epoch||!active())return;
+   if(!cached||force){d.replaceChildren();snapshot=undefined}
+   make('p',t('Comprueba tu sesión y la conexión a Preprod.','Check your session and Preprod connection.'));
+   if(!cached||force)button(t('Actualizar','Refresh'),()=>void load(true));
+  }
  }
- d.onclose=()=>{epoch++;d.replaceChildren()};
- window.addEventListener('merchant-logout',()=>d.close());
+ d.onclose=()=>{if(demo){demo=false;reset();if(active())void load()}};
+ window.addEventListener('merchant-logout',()=>{if(!demo)reset()});
+ function sync(){
+  if(demo)return;
+  if(active())void load();else reset();
+ }
+ window.addEventListener('merchant-view',sync);
+ window.addEventListener('merchant-active',sync);
+ window.addEventListener('merchant-funds-updated',()=>{if(active()&&!working&&!dirty)void load(true)});
+ document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',sync));
  document.querySelectorAll('[data-finance]').forEach(b=>b.addEventListener('click',()=>{
   if(working)return;
-  d.showModal();void load();
+  (document.getElementById('account-box') as HTMLDialogElement).close();
+  showView('treasury');
  }));
+ sync();
 }

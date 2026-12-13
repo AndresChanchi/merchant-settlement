@@ -1,3 +1,6 @@
+import {pollDelay} from './receipt.mjs';
+import {termsData} from '../../../../src/merchant/abi.js';
+import {serializeData} from '@meshsdk/core';
 import {cst} from '@meshsdk/core';
 import {summary} from '../deployment/panel.mjs';
 import {activeSlot,bindOwner,newSlot,selectSlot,slots,syncSlot,unchanged} from '../deployment/journal';
@@ -48,7 +51,7 @@ async function readSocial(k:Social):Promise<WalletSession>{
   const utxos=await provider.fetchAddressUTxOs(k.address);
   invariant(utxos.every(u=>u.output.address===k.address),'Fund the Google account on Preprod first');
   const collateral=utxos.filter(u=>u.output.amount.length===1&&qty(u,'lovelace')===5000000n).slice(0,1);
-  const wallet=payer(k,utxos,collateral,()=>social()===k&&principal===k);
+  const wallet=payer(k,utxos.filter(u=>!collateral.includes(u)),collateral,()=>social()===k&&principal===k);
   return {wallet,key:k.hash,keys:new Set([k.hash]),address:k.address,utxos,collateral,reward:''};
 }
 window.addEventListener('merchant-logout',()=>{if(principal){clearWallet();render()}});
@@ -161,7 +164,7 @@ async function send(b:BuiltTx,action:string,changes:Partial<Manifest>,demo?:{sig
   const next:Manifest={...current(),...changes,history:[...current().history,entry]};
   save({confirmed:current(),pending:{next,txId:b.txHash}});render();
   status(`${t('submitting')} ${b.txHash}`);
-  await b.submit();await reconcile();if(!journal.pending){if(action==='merchant'&&document.body.dataset.view==='setup')showView('checkout');if(action==='settle'&&document.body.dataset.view==='checkout')showView('treasury');try{observedTime=await chainTime(provider);}catch(e){note('warning',safeError(e));}}
+  await b.submit();await reconcile(6);if(!journal.pending){if(action==='merchant'&&document.body.dataset.view==='setup')showView('checkout');if(action==='settle'&&document.body.dataset.view==='checkout')showView('treasury');try{observedTime=await chainTime(provider);}catch(e){note('warning',safeError(e));}}
   return !journal.pending;
 }
 const actions:Record<string,()=>Promise<void>|void>={};
@@ -169,7 +172,10 @@ function run(id:string,f:()=>Promise<void>|void){actions[id]=f;}
 export async function dispatch(id:string){
   if(busy||!actions[id])return;if(journal.pending&&!['connect','social','disconnect','reconcile','export','check-chain'].includes(id)){note('warning',t('pendingNext'));return;}busy=true;render();uiStatus(t('busy'));note('info',`Action: ${id}`);
   try{await actions[id]();}catch(e){let message=safeError(e);note('error',message);
-  if(/declined|refused|user cancel/i.test(message))message=tr('La wallet rechazó la firma. Abre la extensión, revisa la cuenta y las ventanas pendientes. No se reintentará.','Wallet declined. Open the extension and check the selected account and pending windows. No automatic retry.');
+  if(journal.pending&&/ledger refused/i.test(message)){
+   sessionStorage.setItem('ms:pause:'+journal.pending.txId,'1');
+   message=paused(journal.pending.txId);
+  }else if(/declined|user cancel/i.test(message))message=tr('La wallet rechazó la firma. Abre la extensión, revisa la cuenta y las ventanas pendientes. No se reintentará.','Wallet declined. Open the extension and check the selected account and pending windows. No automatic retry.');
   if(/collateral/i.test(message))message=tr('Necesitas una salida separada de ADA. Usa Preparar 5 tADA y espera la confirmación.','Set aside an ADA output with Prepare 5 tADA and wait for confirmation.');if(accountChanged(e)){clearWallet();uiStatus(t('accountChanged'),true);}else uiStatus(`${t('rejected')} ${message}`,true);}finally{busy=false;render();}
 }
 run('social',async()=>{
@@ -202,7 +208,7 @@ run('refresh-payment',async()=>{
   invariant(m.account&&m.settings&&prior&&!journal.pending,'No live invoice');
   initProvider();await preprod();
   const fresh=await recoverWorkspace(provider,m.settings,m.account.marker,prior.terms.marker,false);
-  invariant(fresh.intent&&display(fresh.intent.terms)===display(prior.terms),'Terms mismatch');
+  invariant(fresh.intent&&serializeData(termsData(fresh.intent.terms))===serializeData(termsData(prior.terms)),'Terms mismatch');
   invariant(!prior.customer||prior.customer===fresh.intent.customer,'Stale or conflicting payment state');
   invariant(fresh.merchantKey===m.merchantKey,'Merchant key changed');
   observedTime=await chainTime(provider);
@@ -373,7 +379,7 @@ async function payDemo(approval?:Approval){
 run('demo-pay',async()=>{await connected();await payDemo()});
 let watching=false;
 export async function watchInvoice(){
- if(busy||journal.pending||current().phase!=='open'||current().avatar!==undefined||connectedKey!==current().merchantKey)return;
+ if(document.body.dataset.view!=='checkout'||busy||journal.pending||current().phase!=='open'||current().avatar!==undefined||connectedKey!==current().merchantKey)return;
  busy=true;watching=true;render();
  try{
   await actions['refresh-payment']();
@@ -425,9 +431,24 @@ function drawBooks(){
  (element('new-bill') as HTMLButtonElement).disabled=busy||!!journal.pending;
  element('bookbar').dataset.mode=buyer?'buyer':'seller';
 }
+function paused(hash:string){
+ return tr('Consulta automática en pausa. Conservamos la referencia. Verifica en Cardano antes de continuar. No repitas el envío.','Automatic checks paused. Reference saved. Check Cardano before continuing. Do not resend.','Consulta automática pausada. Referência salva. Confira na Cardano. Não reenvie.','Автопроверка приостановлена. Номер сохранён. Проверьте Cardano. Не отправляйте повторно.')+' '+hash;
+}
+const retries=new Map<string,{attempt:number;next:number}>();
 function resumePending(){
  if(!session||busy)return;
- if(journal.pending){void dispatch('reconcile');return}
+ if(journal.pending){
+  const hash=journal.pending.txId, key='ms:pause:'+hash;
+  const r=retries.get(hash)??{attempt:0,next:0};
+  if(Date.now()<r.next)return;
+  const wait=pollDelay(r.attempt);
+  if(wait===null||sessionStorage.getItem(key)){
+   sessionStorage.setItem(key,'1');retries.set(hash,{attempt:5,next:Infinity});
+   status(paused(hash));return;
+  }
+  retries.set(hash,{attempt:r.attempt+1,next:Date.now()+wait});
+  void dispatch('reconcile');return;
+ }
  const interrupted=sessionStorage.getItem(activeSlot()+'.signing');
  if(interrupted){
   sessionStorage.removeItem(activeSlot()+'.signing');
@@ -468,11 +489,12 @@ export async function openBuyer(){
  const payment=field('recover-payment');
  invariant(/^[a-f0-9]{64}$/.test(payment),'Invalid invoice');
  const own=slots().find(x=>x.state.confirmed.intent?.terms.marker===payment&&x.state.confirmed.merchantKey===connectedKey);
- if(own){status(tr('Esta factura es tuya. Comparte el enlace con el cliente.','This is your invoice. Share the link with the buyer.'));return}
+ if(own){sessionStorage.setItem('ms:checkout-link',requestId({policy:field('recover-policy'),address:field('recover-address'),merchant:field('recover-merchant'),payment}));selectSlot(own.key);render();showView('checkout');status(tr('Esta factura es tuya. Comparte el enlace con el cliente.','This is your invoice. Share the link with the buyer.'));return false}
  newSlot('buyer',payment);
  if(!current().intent)await dispatch('recover');
  else if(current().phase==='open'&&!journal.pending)await dispatch('refresh-payment');
- render();showView('checkout');resumePending();
+ if(!current().intent){showView('overview');element('bill-entry').hidden=false;return false}
+ render();showView('checkout');resumePending();return true;
 }
 export function merchantHome(){
  if(busy||!session)return;
@@ -614,6 +636,7 @@ export async function financeSnapshot(withLoans=false){
  invariant(currentUser()===user,'Account changed');
  const debts=withLoans?await loans(provider,paymentKey(user.address)).catch(()=>null):[];
  const now=withLoans?await chainTime(provider):0;
+ invariant(currentUser()===user,'Account changed');
  return {user,owner:paymentKey(user.address),debts,now,assets,rows,available,pending,quote,splitIncome,units,paymentKey,
   ada:fresh.utxos.reduce((n,u)=>n+qty(u,'lovelace'),0n)};
 }

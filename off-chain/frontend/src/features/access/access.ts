@@ -266,20 +266,30 @@ export function bindAccess(){
    const url=new URL((el('bill-url') as HTMLInputElement).value);
    if(url.origin!==location.origin||url.pathname!==location.pathname)throw Error();
    readRequest(url.hash);
-   location.hash=url.hash;
+   if(location.hash===url.hash)window.dispatchEvent(new HashChangeEvent('hashchange'));
+   else location.hash=url.hash;
   }catch{el('role-guide').textContent=copy('Revisa el enlace de cobro.','Check the payment link.')}
  };
  el('personal-pay').onclick=async()=>{
   if(!active)return;
   d.close();
+  const saved=sessionStorage.getItem('ms:checkout-link');
   if(!(el('recover-payment') as HTMLInputElement).value){
    showView('overview');el('bill-entry').hidden=false;
    el('role-guide').textContent=copy('Pega el enlace de otro comercio o busca una factura pública.','Paste a store link or browse public invoices.');
-   (el('bill-url') as HTMLInputElement).focus();return;
+   const bill=el('bill-url') as HTMLInputElement;
+   if(saved){
+    try{
+     readRequest(saved);
+     bill.value=new URL(saved,location.href).href;
+     el('role-guide').textContent=copy('Última factura de esta pestaña. Revisa el enlace o pega otro. Verificar no mueve fondos.','Last invoice in this tab. Review the link or paste another. Verification moves no funds.','Última fatura desta aba. Confira o link ou cole outro. Verificar não move fundos.','Последний счёт в этой вкладке. Проверьте ссылку или вставьте другую. Проверка не списывает средства.');
+    }catch{sessionStorage.removeItem('ms:checkout-link')}
+   }
+   bill.focus();bill.select();return;
   }
   try{
    const engine=await import('../settlement/controller');
-   await engine.openBuyer();
+   if(await engine.openBuyer())sessionStorage.removeItem('ms:checkout-link');
    (el('recover-payment') as HTMLInputElement).value='';
    if(active?.id==='google'&&coins===0n)el('top-up').click();
   }catch(e){(await import('../../app/view')).status(String(e),true)}

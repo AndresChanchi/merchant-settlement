@@ -81,6 +81,7 @@ with sync_playwright() as p:
   page.set_default_timeout(15000)
   page.add_init_script("window.cardano={lace:{enable:()=>new Promise(()=>{}),name:'Lace'}}")
   page.goto(origin)
+  page.click('#locale')
   page.click('[data-lang=es]')
   assert page.locator('nav a:visible').count()==5
   page.wait_for_timeout(550)

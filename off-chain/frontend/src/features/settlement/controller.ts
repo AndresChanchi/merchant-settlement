@@ -1,3 +1,4 @@
+import {cst} from '@meshsdk/core';
 import {summary} from '../deployment/panel.mjs';
 import {activeSlot,bindOwner,newSlot,selectSlot,slots,syncSlot,unchanged} from '../deployment/journal';
 import {currentUser} from '../access/access';
@@ -250,7 +251,7 @@ run('export',()=>{const m=current();let scripts:unknown=null;if(m.settings){cons
 render();
 
 import {poolState,community} from '../../../../src/merchant/community.js';
-export async function poolTransaction(ref:string,user:{id:string,address:string},target?:string,executor?:string,slot?:number,count=1,prepare=false,create=false,operator?:string,starter=false){
+export async function poolTransaction(ref:string,user:{id:string,address:string},target?:string,executor?:string,slot?:number,count=1,prepare=false,create=false,operator?:string,starter=false,sapphire=false){
  const v2=create||ref.startsWith('v2-');
  const size=v2?25:13;
  invariant(!busy&&!journal.pending,'Pending transaction');
@@ -264,18 +265,18 @@ export async function poolTransaction(ref:string,user:{id:string,address:string}
   if(!executor)invariant(fresh.address===user.address,'Account changed');
   await verifyWalletNetwork(fresh);
   const balance=fresh.utxos.reduce((sum,u)=>sum+qty(u,'lovelace'),0n);
-  if(operator!==undefined)invariant(operator.startsWith('addr_test1')&&deserializeAddress(operator).pubKeyHash&&operator!==user.address&&balance>(starter?7000000n:25000000n),tr('Revisa la dirección del ejecutor y el saldo.','Check operator address and balance.'));
+  if(operator!==undefined)invariant(operator.startsWith('addr_test1')&&deserializeAddress(operator).pubKeyHash&&operator!==user.address&&balance>(sapphire?100300000n:starter?7000000n:25000000n),tr('Revisa la dirección del ejecutor y el saldo.','Check operator address and balance.'));
   if(!prepare&&!target&&!operator)invariant(balance>BigInt(count*size+(create?10:0))*1000000n,tr('Saldo insuficiente para el aporte y la comisión.','Not enough funds for this contribution and its fee.'));
   if(!executor&&user.id==='google'){invariant(k&&social()===k,'Session expired');principal=k;adopt(fresh)}
   const initial=!create||prepare?undefined:await seed(fresh.wallet,10_000_000n);
   if(initial)ref='v2-'+initial.input.txHash+'.'+initial.input.outputIndex;
-  const tx=operator?await new TxBuilder({provider,network}).build(starter?[output({address:operator,value:{lovelace:7000000n}})]:[
+  const tx=operator?await new TxBuilder({provider,network}).build(sapphire?[output({address:operator,value:{lovelace:100300000n}})]:starter?[output({address:operator,value:{lovelace:7000000n}})]:[
    output({address:operator,value:{lovelace:20000000n}}),output({address:operator,value:{lovelace:5000000n}})
   ],{payer:fresh.wallet}):prepare?await new TxBuilder({provider,network}).build([
    output({address:fresh.address,value:{lovelace:5000000n}})
   ],{payer:fresh.wallet}):await community(provider,fresh.wallet,ref,initial,target,network,slot,count);
   invariant(BigInt(tx.fee)>0n&&BigInt(tx.fee)<=2000000n,'Fee limit');
-  const label=operator?(starter?'7 tADA · '+tr('Invitación','Invitation')+' → ':'25 tADA (20 + 5) → ')+operator:prepare?tr('Separar 5 tADA en tu propia cuenta','Separate 5 tADA in your own account'):
+  const label=operator?(sapphire?'100.3 tADA · Sapphire → ':starter?'7 tADA · '+tr('Invitación','Invitation')+' → ':'25 tADA (20 + 5) → ')+operator:prepare?tr('Separar 5 tADA en tu propia cuenta','Separate 5 tADA in your own account'):
    (initial?(count*size+10)+' tADA · 10 locked':target?(size-1)+' tADA → '+target:count*size+' tADA')+' · '+ref;
   const key='ms:pool:'+tx.txHash;
   invariant(!localStorage.getItem(key),'Check '+tx.txHash);
@@ -522,5 +523,36 @@ export async function redeemStarter(code:string,user:{address:string}){
   localStorage.setItem(key,user.address);
   try{await tx.submit()}catch{throw Error('Check Preprod · '+tx.txHash)}
   return {hash:tx.txHash};
+ }finally{busy=false;render()}
+}
+
+export async function requestHundred(user:{address:string},contract:string,pub:string){
+ invariant(!busy&&!journal.pending&&user===currentUser(),'Pending transaction');
+ const k=social();
+ invariant(k&&k.address===user.address,'Sign in again');
+ busy=true;
+ try{
+  initProvider();await preprod();
+  const api=await import('../access/sapphire.mjs');
+  const address=await api.sourceAddress(pub);
+  const ledger=provider;
+  const inputs=(await ledger.fetchAddressUTxOs(address)).filter(u=>api.eligible(u,address));
+  invariant(inputs.length>0,tr('Sin ayudas de 100 disponibles.','No 100 tADA grants available.'));
+  const u=inputs[crypto.getRandomValues(new Uint32Array(1))[0]%inputs.length];
+  const hash=cst.blake2b.hash(api.body(u.input,k.hash),32);
+  const key='ms:track:'+hash;
+  invariant(!localStorage.getItem(key),'Check Preprod · '+hash);
+  const title=element('review-dialog').querySelector('h2')!;
+  const before=title.textContent;
+  title.textContent=tr('Recibir 100 tADA · Comisión patrocinada','Receive 100 tADA · Sponsored fee');
+  try{
+   if(!await reviewTransaction(display({action:'Sapphire Preprod',txId:hash,feeLovelace:'300000',outputs:[95000000,5000000].map(lovelace=>({address:k.address,lovelace}))})))return;
+  }finally{title.textContent=before}
+  invariant(currentUser()===user&&social()===k,'Account changed');
+  const tx=await api.witness(contract,pub,u.input,k.hash);
+  invariant(tx.id===hash&&currentUser()===user&&social()===k&&provider===ledger&&!localStorage.getItem(key),'Account changed');
+  localStorage.setItem(key,k.address);
+  try{invariant(await ledger.submitTx(tx.raw)===hash,'Hash mismatch')}catch{throw Error('Check Preprod · '+hash)}
+  return {hash};
  }finally{busy=false;render()}
 }

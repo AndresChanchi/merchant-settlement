@@ -24,7 +24,7 @@ function reset(){
  window.dispatchEvent(new Event('merchant-logout'));
 }
 function end(){
- localStorage.removeItem(sessionKey);
+ if(!sharedGateway)localStorage.removeItem(sessionKey);
  reset();
  location.reload();
 }
@@ -48,7 +48,7 @@ function start(){
   const hint=el('guest').querySelector('p');
   if(hint){
    hint.removeAttribute('data-i18n');
-   hint.textContent=copy('Las cuentas nuevas tienen un código de recuperación. Para cuentas anteriores, conserva este navegador.','New accounts have a recovery code. Keep this browser for older accounts.');
+   hint.textContent=sharedGateway?copy('Irys · Solo pruebas. La clave de Google dura esta pestaña. Guarda el código y verifica el enlace antes de usarlo. Los avatares se reinician al recargar.','Irys · Test only. Google keys last for this tab. Save the code and verify the link. Demo buyers reset on reload.'):copy('Las cuentas nuevas tienen un código de recuperación. Para cuentas anteriores, conserva este navegador.','New accounts have a recovery code. Keep this browser for older accounts.');
   }
  }
  describe();
@@ -93,14 +93,14 @@ function start(){
    }else key=await (await import('./device.mjs')).deviceKey(data.id,false,()=>attempt===generation&&data.until>now(),true);
    if(attempt!==generation)return;
    const pin=(backup?'ms:drive:':'ms:device:')+data.id;
-   const prior=localStorage.getItem(pin);
+   const prior=sharedGateway?null:localStorage.getItem(pin);
    if(prior&&prior!==key.address)throw Error('Address mismatch');
-   localStorage.setItem(pin,key.address);
+   if(!sharedGateway)localStorage.setItem(pin,key.address);
    account=key;
    until=data.until;
    expire();
-   if(!backup)localStorage.setItem(sessionKey,JSON.stringify({client,id:data.id,address:key.address,until}));
-   else localStorage.removeItem(sessionKey);
+   if(!backup&&!sharedGateway)localStorage.setItem(sessionKey,JSON.stringify({client,id:data.id,address:key.address,until}));
+   else if(!sharedGateway)localStorage.removeItem(sessionKey);
    signedIn('google',backup?'Google + Drive':'Google',key.address);
    void refresh();
   }catch(e){
@@ -157,7 +157,7 @@ let pending='';
 let afterGrant='';
 function signedIn(id:string,name:string,address:string){
  active={id,name,address};coins=undefined;
- if(id!=='google'&&!restoring)localStorage.setItem(sessionKey,JSON.stringify({wallet:id,address,until:now()+900}));
+ if(!sharedGateway&&id!=='google'&&!restoring)localStorage.setItem(sessionKey,JSON.stringify({wallet:id,address,until:now()+900}));
  document.body.dataset.signed='yes';
  const picker=el('recipient') as HTMLSelectElement;
  picker.replaceChildren(new Option(name,id,true,true));
@@ -243,7 +243,7 @@ const sharedGateway=['gateway.irys.xyz','testnet-gateway.irys.xyz'].includes(loc
 export function bindAccess(){
  if(location.origin==='http://127.0.0.1:5173')return;
 
- if(sharedGateway)el('google-button').textContent=copy('Google requiere el sitio con dominio exclusivo.','Google requires the dedicated site.');else start();
+ start();
  const d=dialog();
  function open(){
   status('');
@@ -302,7 +302,7 @@ export function bindAccess(){
  el('scan').onclick=scan;
  el('logout-access').onclick=end;
  el('access-address').onclick=()=>el('copy-user').click();
- window.addEventListener('storage',e=>{if(e.key===sessionKey||e.key===null){reset();location.reload()}});
+ if(!sharedGateway)window.addEventListener('storage',e=>{if(e.key===sessionKey||e.key===null){reset();location.reload()}});
  window.setInterval(()=>{if(!document.hidden&&active)void refresh()},35000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active)void refresh()});
  el('provider-mode').addEventListener('change',()=>void refresh());

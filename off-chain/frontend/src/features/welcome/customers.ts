@@ -1,3 +1,4 @@
+import {paymentHint} from './checkout-copy.mjs';
 import {element} from '../../app/view';
 import {current,journal} from '../deployment/journal';
 const profiles=['Luna','Nico','Sol'];
@@ -55,6 +56,10 @@ export function bindCustomers(){
   const clock=elapsed===null?'':' · '+Math.floor(elapsed/60)+':'+String(elapsed%60).padStart(2,'0');
   const identity=document.body.dataset.audience==='buyer'?tr('Comercio ','Store ')+m.intent.terms.merchant.slice(0,10):demo||tr('Cliente','Customer');
   info.textContent=identity+' · '+(active?tr('Esperando el pago','Waiting for payment')+clock:m.phase==='funded'?tr('Pago recibido','Payment received'):element('phase').textContent);
+  if(document.body.dataset.audience==='seller'&&!journal.pending){
+   const hint=paymentHint(m.phase,Boolean(demo),document.documentElement.lang);
+   if(hint)info.textContent+=' · '+hint;
+  }
   element('demo-pay').hidden=!(demo&&active&&!journal.pending&&document.body.dataset.audience==='seller');
  }
  function labels(){

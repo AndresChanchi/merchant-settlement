@@ -31,7 +31,11 @@ Verification checks every file including its SHA-256 and MIME type. The resultin
 
 ## Origins and private data
 
-Shared gateway paths do not isolate browser storage. Google and invitation entry are disabled on both shared Irys gateway hosts. Use practice on these hosts. For the full experience serve the verified files on an exclusive HTTPS origin, or run the installer with serve-public at localhost:5173. Register the exact JavaScript origin and the matching /auth/callback.html URL with the same Google client. Using a different OAuth client changes the derived account. The Google provider is still required for login. No project-operated signing service is required.
+Google sign-in uses the actual manifest path. Verify the published release, then configure the exact HTTPS JavaScript origin and the full callback URL ending with /MANIFEST_ID/auth/callback.html in the Google Web client, subject to Google's domain policies. Use the trailing slash when opening the application. Test the real OAuth redirect before distributing the link. A new manifest changes the callback URL. Do not change the OAuth client ID for an existing recovery code.
+
+Shared paths do not isolate browser storage. On gateway.irys.xyz and testnet-gateway.irys.xyz Google payment keys and demo buyer keys are held in memory only. Reloading requires recovery for the Google address and loses temporary demo buyers. Never enter a valuable secret on a shared gateway. Browser journals are visible within the same origin. Use a separate browser profile and disposable Preprod accounts only. Shared-origin risks remain including access from other same-origin windows. For stronger isolation use a dedicated origin. The invitation tool is hidden on shared gateways. Sapphire is independent of that tool.
+
+See [Sapphire](../sapphire/README.md) for the 100 tADA public option. Deploy and verify before building the release. The older V2 flow below remains available.
 
 ## Preprod walkthrough
 

@@ -1,0 +1,80 @@
+"""Isolated synthetic HTTPS route, fake identity and faucet. Never sends network requests."""
+import base64, json, os, time, hashlib, re
+from pathlib import Path
+from urllib.parse import urlsplit,parse_qs,urlencode
+from cryptography.hazmat.primitives.asymmetric import rsa,padding,ed25519
+from cryptography.hazmat.primitives import hashes
+from playwright.sync_api import sync_playwright,expect
+def enc(b):return base64.urlsafe_b64encode(b).decode().rstrip('=')
+def pack(x):return enc(json.dumps(x,separators=(',',':')).encode())
+key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+jwk=dict(kid='fixture',kty='RSA',use='sig',alg='RS256',e='AQAB',n=enc(key.public_key().public_numbers().n.to_bytes(256,'big')))
+def token(client,nonce):
+ now=int(time.time())
+ msg=pack(dict(kid='fixture',alg='RS256'))+'.'+pack(dict(iss='https://accounts.google.com',sub='fixture',aud=client,nonce=nonce,iat=now,exp=now+3600))
+ return msg+'.'+enc(key.sign(msg.encode(),padding.PKCS1v15(),hashes.SHA256()))
+root=Path('frontend/dist').resolve()
+site='https://gateway.irys.xyz'
+url=site+'/manifest/'
+sponsor=ed25519.Ed25519PrivateKey.from_private_bytes(bytes([42])*32)
+pub=sponsor.public_key().public_bytes_raw().hex()
+bank='addr_test1vqwlka9ge0x6y4xxtdwatk2alz0kpv5tz80ymgk76w7plxcke422n'
+state={}
+def route(r):
+ u=urlsplit(r.request.url)
+ h={'access-control-allow-origin':'*','access-control-allow-headers':'content-type','access-control-allow-methods':'POST, GET, OPTIONS'}
+ if r.request.method=='OPTIONS':return r.fulfill(status=204,headers=h)
+ if r.request.url.startswith(url):
+  p=(root/(u.path[len('/manifest/'):] or 'index.html')).resolve()
+  if root not in p.parents or not p.is_file():return r.abort()
+  return r.fulfill(path=p)
+ if u.hostname=='accounts.google.com':
+  q={k:v[0] for k,v in parse_qs(u.query).items()}
+  assert q['redirect_uri']==url+'auth/callback.html'
+  dest=q['redirect_uri']+'#'+urlencode(dict(state=q['state'],id_token=token(q['client_id'],q['nonce'])))
+  return r.fulfill(content_type='text/html',body='<script>location.replace('+json.dumps(dest)+')</script>')
+ if u.path.endswith('/certs'):data={'keys':[jwk]}
+ elif u.hostname=='testnet.sapphire.oasis.io':
+  req=r.request.post_data_json
+  if req['method']=='eth_chainId':result='0x5aff'
+  else:
+   assert req['method']=='eth_call'
+   d=req['params'][0]['data']
+   if d=='0x63ffab31':result='0x'+pub
+   else:
+    assert d.startswith('0x4bb49b21'+'ab'*32+'0'*64)
+    dest=d[138:194]
+    body='a30081825820'+'ab'*32+'00018282581d60'+dest+'1a05a995c082581d60'+dest+'1a004c4b40021a000493e0'
+    txid=hashlib.blake2b(bytes.fromhex(body),digest_size=32).digest()
+    sig=sponsor.sign(txid).hex()
+    state.update(txid=txid.hex(),raw='84'+body+'a10081825820'+pub+'5840'+sig+'f5f6')
+    result='0x'+sig
+  data={'jsonrpc':'2.0','id':1,'result':result}
+ elif u.path.endswith('/genesis'):data=[dict(networkid='Testnet',networkmagic='1')]
+ elif u.path.endswith('/tip'):data=[dict(block_time=int(time.time()))]
+ elif u.path.endswith('/address_info'):
+  address=r.request.post_data_json['_addresses'][0]
+  items=[]
+  if address==bank and not state.get('sent'):items=[dict(tx_hash='ab'*32,tx_index=0,value='100300000',asset_list=[])]
+  elif address.startswith('addr_test1v') and state.get('sent'):items=[dict(tx_hash=state['txid'],tx_index=i,value=str(n),asset_list=[]) for i,n in enumerate((95000000,5000000))]
+  data=[dict(address=address,utxo_set=items)]
+ elif u.path.endswith('/submittx'):
+  assert not state.get('sent') and r.request.post_data_buffer.hex()==state['raw']
+  state['sent']=True
+  return r.fulfill(status=202,body=state['txid'],headers=h)
+ elif u.path.endswith('/tx_info'):data=[dict(tx_hash=state['txid'],absolute_slot=1,valid_contract=True)]
+ else:return r.abort()
+ r.fulfill(json=data,headers=h)
+with sync_playwright() as pw:
+ browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None)
+ ctx=browser.new_context();ctx.route('**/*',route)
+ p=ctx.new_page();p.set_default_timeout(15000)
+ p.on('pageerror',lambda e:print('error',e))
+ p.goto(url);p.click('#account-access');p.click('.google-entry');p.click('#new-device');p.click('#saved-device')
+ p.click('#top-up');p.click('#oasis-action')
+ p.click('#review-dialog button[value=approve]')
+ expect(p.locator('#account-access')).to_contain_text('100 tADA',timeout=20000)
+ assert state.get('sent') and p.evaluate("localStorage.getItem('ms:preprod:login:v1')===null && !window.cardano")
+ assert p.evaluate("indexedDB.databases().then(d=>!d.some(x=>x.name==='ms-preprod-device'))")
+ print('PASS Irys path + Google + Sapphire 100 tADA from zero (fixtures)')
+ browser.close()

@@ -9,6 +9,9 @@ import {endpoint,request} from './sponsor.mjs';
 const text=(es:string,en:string)=>document.documentElement.lang==='es'?es:en;
 const query=new URLSearchParams(location.search);
 const pinned=import.meta.env.VITE_COMMUNITY_POOL?.trim();
+const contract=(import.meta.env.VITE_SAPPHIRE_CONTRACT||'').trim();
+const pub=(import.meta.env.VITE_SAPPHIRE_PUBKEY||'').trim();
+const configured=/^0x[0-9a-fA-F]{40}$/.test(contract)&&/^[a-f0-9]{64}$/.test(pub);
 const relay=endpoint(import.meta.env.VITE_SPONSOR_URL?.trim(),location.origin);
 const original=poolV2;
 let ref=query.get('pool')||pinned||original;
@@ -19,7 +22,7 @@ const target=query.get('grant')||'';
 let working=false;
 let pollGeneration=0;
 const sleep=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
-const automatic=()=>!!pinned&&!!relay&&ref===pinned;
+const automatic=()=>!configured&&!!pinned&&!!relay&&ref===pinned;
 export function bindFunding(){
  const panel=el('funding') as HTMLDialogElement;
  const result=el('fund-result');
@@ -117,7 +120,7 @@ export function bindFunding(){
     };
     fallback.append(button);
    }
-   if(!automatic()&&!fallback.children.length)hint.textContent=text('Usa una invitación privada, el faucet o una wallet con fondos.','Use a private invitation, the faucet or a funded wallet.');
+   if(!configured&&!automatic()&&!fallback.children.length)hint.textContent=text('Usa una invitación privada, el faucet o una wallet con fondos.','Use a private invitation, the faucet or a funded wallet.');
   }catch{
    if(id===version){limit=0;render()}
    if(id===version)say(text('Fondo sin verificar · revisa la red y la referencia ','Unverified pool · check network and reference ')+ref.slice(0,10)+'…');
@@ -158,7 +161,31 @@ export function bindFunding(){
    announce(m.startsWith('Check ')?m:text('No se pudo completar la invitación. Verifica el código, el saldo y las confirmaciones.','Check invitation, balance and confirmations.'));
   }finally{working=false;render()}
  };
+ const hundred=el('oasis-action') as HTMLButtonElement;
+ hundred.onclick=async()=>{
+  const user=currentUser(),give=supporting;
+  if(!configured||!user||working)return;
+  working=true;render();write(text('Verificando la red…','Checking network…'));
+  try{
+   const api=await import('../settlement/controller');
+   const address=await (await import('./sapphire.mjs')).sourceAddress(pub);
+   if(!panel.open||user!==currentUser()||give!==supporting)return;
+   const tx=give?await api.poolTransaction(ref,user,undefined,undefined,undefined,1,false,false,address,false,true):await api.requestHundred(user,contract,pub);
+   if(!tx){write('');return}
+   announce(text('Esperando confirmación · ','Awaiting confirmation · ')+tx.hash);
+   if(await observe(()=>api.included(tx.hash),sleep)){
+    localStorage.removeItem('ms:track:'+tx.hash);
+    confirmed(give?text('Ayuda pública financiada · 100 tADA','Public grant funded · 100 tADA'):text('Recibiste 100 tADA','Received 100 tADA'));
+   }else announce(text('Pendiente. No repitas la solicitud. ','Pending. Do not request again. ')+tx.hash);
+  }catch(e){announce(e instanceof Error?e.message:'Sapphire')}
+  finally{working=false;render()}
+ };
  function render(){
+  el('oasis').hidden=!configured||!supporting&&currentUser()?.id!=='google';
+  hundred.disabled=working;
+  hundred.textContent=supporting?text('Revisar aporte de 100,3 tADA','Review 100.3 tADA contribution'):text('Recibir 100 tADA','Receive 100 tADA');
+  el('oasis-copy').textContent=supporting?text('Faucet público separado. Cualquiera puede cobrar cada aporte, incluso varias veces con distintos aportes. Solo Preprod.','Separate public faucet. Anyone can claim each deposit, including multiple deposits. Preprod only.'):text('Sin saldo ni extensión. Recibes 95 para usar y 5 para garantía. Sapphire paga la comisión.','No balance or extension required. Get 95 to use and 5 for collateral. Sapphire covers the fee.');
+
   el('invite-title').textContent=supporting?text('Invitar a alguien sin saldo','Invite someone with no funds'):text('Tengo una invitación privada','I have a private invitation');
   el('invite-help').textContent=supporting?text('Guarda el código antes de firmar. Envías 7 tADA de tu saldo. Quien tenga el código puede gastarlos. Compártelo solo después de la confirmación.','Save the code before signing. You send 7 tADA of your own funds. Anyone with the code can spend them. Share privately after confirmation.'):text('La invitación cubre la comisión y deja 5 tADA de garantía. Después solicita la ayuda con tu cuenta. Nunca pegues tu código de recuperación.','Your invitation covers the fee and sets aside 5 tADA as collateral. Then request a grant. Never enter your recovery code.');
   generate.hidden=!supporting;generate.disabled=working;code.readOnly=supporting;code.type=supporting?'text':'password';

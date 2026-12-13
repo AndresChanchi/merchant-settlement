@@ -42,7 +42,17 @@ async function choose(id,prior){
   });
  }finally{box.close();box.replaceChildren();box.remove()}
 }
+const demoKeys=new Map();
 export async function deviceKey(id,existing=false,valid=()=>true,interactive=false){
+ if(['gateway.irys.xyz','testnet-gateway.irys.xyz'].includes(location.hostname)){
+  if(!valid())throw Error('Expired');
+  if(interactive)return choose(id,null);
+  if(!demoKeys.has(id)){
+   if(existing)throw Error('Missing session key');
+   demoKeys.set(id,issue(id).then(r=>r.key));
+  }
+  return demoKeys.get(id);
+ }
  const db=await new Promise((resolve,reject)=>{
   const open=indexedDB.open('ms-preprod-device',1);
   open.onupgradeneeded=()=>open.result.createObjectStore('accounts');

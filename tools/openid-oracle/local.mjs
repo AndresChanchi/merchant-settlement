@@ -32,7 +32,7 @@ export function check(x,pinned,deployment,now){
     return verify('sha256',msg,{key,dsaEncoding:'ieee-p1363'},Buffer.from(x.signature,'hex'));
   }catch{return false;}
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+export async function observeGoogle(){
   const response=await fetch(api.JWKS_URL,{redirect:'error',signal:AbortSignal.timeout(20000)});
   if(!response.ok)throw Error('JWKS unavailable');
   const observed=Date.now();
@@ -42,9 +42,13 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     size+=bytes.length;if(size>api.MAX_RESPONSE_BYTES)throw Error('JWKS body too large');
     chunks.push(bytes);
   }
+  return {jwks:JSON.parse(Buffer.concat(chunks)),observed,expires:observed+ttl*1000};
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  const {jwks,observed,expires}=await observeGoogle();
   const {privateKey}=generateKeyPairSync('ec',{namedCurve:'secp256k1'});
   const domain=hash('merchant-settlement:local-conformance-only');
-  const result=attest(JSON.parse(Buffer.concat(chunks)),domain,observed,observed+ttl*1000,privateKey);
+  const result=attest(jwks,domain,observed,expires,privateKey);
   if(!check(result,result.publicKey,domain,Date.now()))throw Error('Self-check failed');
   console.log(JSON.stringify({mode:'ephemeral-test-only',...result}));
 }

@@ -33,3 +33,17 @@ never use it for a deployment. The fixture was signed and independently
 verified off-chain; Aiken test execution must verify it on-chain as well.
 The provider can withhold fresh data but cannot forge an accepted signature.
 The signature attests the oracle's statement, not independent TLS proof.
+
+## Implementation checkpoint
+
+The Mesh publisher uses the same reference encoding as merchant.marker_name,
+applies network domain, seed and compressed oracle to the V3 script, checks
+the canonical signed statement and preserves exactly 5 tADA plus one marker.
+Its validity starts after observation to accommodate slot rounding. An
+initialization permanently locks that reserve. A refresh is a new transaction,
+not a second initialization. Replaying an earlier statement is invalid.
+
+The emulator uses synthetic RSA commitments and a fresh disposable oracle.
+The Yaci gate executes mint and refresh and checks the indexed inline datum.
+A test run proves neither Preprod inclusion nor private authentication.
+An expired registry still exists and cannot authorize a session.

@@ -96,3 +96,16 @@ body[data-audience=buyer] #view-checkout :is(#issue,#cancel,#share-payment,#sett
  #view-setup #profiles-note{font-size:.8rem}
  #main #view-setup .summary:has(#buyers:not([hidden])){padding:.75rem}
 }
+
+#overview-cards:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.4rem,1vw,1rem);margin-bottom:1.2rem}
+#overview-cards strong{grid-column:1/-1;font-size:.85rem;color:var(--muted)}
+#overview-cards div{padding:clamp(.6rem,1.25vw,1.2rem);background:color-mix(in srgb,var(--lilac) 7%,var(--surface));border:1px solid var(--line);border-radius:16px;color:var(--muted);font-size:clamp(.72rem,1.3vw,.95rem)}
+#overview-cards b{display:block;font-size:1.55rem;color:var(--lilac);font-variant-numeric:tabular-nums}
+#lookup,#return-home{display:inline-block;padding:.9rem 0;color:var(--lilac)}
+#view-stores #directory{max-width:44rem;margin:5vh auto;padding:clamp(1rem,4vw,3rem)}
+#directory-list{display:block;font-size:clamp(2rem,6vw,5rem);font-weight:700;color:var(--lilac)}
+#device-code{font:1rem monospace;overflow-wrap:anywhere;color:inherit;background:var(--surface);padding:.8rem;border-radius:12px}
+#invite{margin:1rem 0;padding:1rem;border-radius:16px;border:1px solid var(--line)}
+#invite summary{cursor:pointer;font-weight:650;color:var(--lilac)}
+#invite-code{width:100%;margin:.6rem 0}
+#direct-wallet button:first-child{border-color:var(--lilac)}

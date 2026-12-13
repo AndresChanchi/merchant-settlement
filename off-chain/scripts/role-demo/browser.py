@@ -65,6 +65,8 @@ with sync_playwright() as p:
    elif u.path.endswith('/genesis'):data=[dict(networkid='Testnet',networkmagic='1')]
    elif u.path.endswith('/address_info'):
     outputs=[dict(tx_hash='c'*64,tx_index=i,value=str(n*1000000),asset_list=[]) for i,n in enumerate((7,5))] if sponsor_calls else []
+    if r.request.post_data_json['_addresses'][0]=='addr_test1wrqgtwuvp6ykzn3u6uyvensgmuztsrc6nfp4887jnntyh6ghmurk3':
+     outputs=[dict(tx_hash='e'*64,tx_index=0,value='510000000',asset_list=[dict(policy_id='c085bb8c0e89614e3cd708ccce08df04b80f1a9a43539fd29cd64be9',asset_name='706f6f6c',quantity='1')],inline_datum={'bytes':'80'})]
     if r.request.post_data_json['_addresses'][0]=='addr_test1wpvj9znxu9s6nhzlg6qm8erwy267teejhq647nr0ye8sldgjvzzxj':
      outputs=[dict(tx_hash='d'*64,tx_index=0,value='23000000',asset_list=[dict(policy_id='59228a66e161a9dc5f4681b3e46e22b5e5e732b8355f4c6f264f0fb5',asset_name='706f6f6c',quantity='1')],inline_datum={'bytes':'80'})]
     if r.request.post_data_json['_addresses'][0]=='addr_test1wpu6y7e6fq78pdxczmu7687tu7nlkklpcr4yh49pdcrt4ks5tt75w':
@@ -85,6 +87,10 @@ with sync_playwright() as p:
   page.screenshot(path='/tmp/merchant-'+str(width)+'.png',full_page=True)
   assert page.evaluate("document.documentElement.scrollWidth")<=width
   assert not page.is_visible('#funding')
+  page.click('#lookup')
+  expect(page.locator('#view-stores')).to_be_visible()
+  assert not page.locator('#directory-list a,#directory-list article').count()
+  page.click('#return-home')
   page.click('#try-now')
   page.click('[data-demo-role=customer]')
   page.click('#practice-act')
@@ -99,6 +105,9 @@ with sync_playwright() as p:
   assert 'cerrada' in page.inner_text('#login-info')
   page.evaluate('window.open=window.originalOpen')
   page.click('.google-entry')
+  page.click('#new-device')
+  recovery=page.input_value('#device-code')
+  page.click('#saved-device')
   page.wait_for_selector('#access-address:visible')
   device=page.inner_text('#access-address')
   assert auth['scope']=='openid email profile' and device.startswith('addr_test1v')
@@ -125,6 +134,7 @@ with sync_playwright() as p:
    expect(page.locator('#wallet-balance')).to_have_text('12.000000')
    page.click('#use-deployment')
    expect(page.locator('#profiles')).to_be_visible(timeout=15000)
+   expect(page.locator('#overview-cards')).to_contain_text('Borradores')
    page.locator('#profiles button').first.click()
    expect(page.locator('#customer')).to_have_value(re.compile('addr_test1v.*'))
    avatar=page.input_value('#customer')
@@ -175,7 +185,24 @@ with sync_playwright() as p:
   page.wait_for_selector('.google-entry:visible')
   if os.environ.get('PUBLIC_BROWSER_TEST'):
    assert auth['response_type']=='id_token' and not page.is_visible('#drive-entry') and not errors
-   print('PASS public ID token',width)
+   fresh=browser.new_context(viewport={'width':width,'height':900})
+   fresh.route('**/*',route)
+   second=fresh.new_page()
+   second.goto(origin+'/?pool=v2-0b425857adce2db49d4a8e7e4e4de16458420fc962526a0c0bdd39e2c6bed41e.1')
+   second.click('#account-access')
+   second.click('.google-entry')
+   second.fill('dialog[open] input[placeholder="MS1.…"]',recovery)
+   second.click('#recover-device')
+   expect(second.locator('#access-address')).to_have_text(device,timeout=15000)
+   expect(second.locator('#account-access')).to_contain_text('12 tADA',timeout=20000)
+   second.click('#top-up')
+   expect(second.locator('#reserve-status')).to_contain_text('510 tADA',timeout=15000)
+   expect(second.locator('#direct-wallet')).to_contain_text('24',timeout=15000)
+   assert not second.evaluate('!!window.cardano')
+   second.click('#invite-title')
+   expect(second.locator('#invite-act')).to_be_visible()
+   fresh.close()
+   print('PASS public ID token and independent browser recovery',width)
    context.close()
    continue
   page.click('#legacy-recovery summary')

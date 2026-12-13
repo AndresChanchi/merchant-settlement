@@ -4,7 +4,7 @@ export const element=(id:string)=>document.getElementById(id)!;
 export const field=(id:string)=>(element(id) as HTMLInputElement).value.trim();
 const show=(id:string,value:string)=>{element(id).textContent=value;};
 const json=(v:unknown)=>JSON.stringify(v,(_,x)=>typeof x==='bigint'?x.toString():x,2);
-const views=['overview','journey','setup','checkout','treasury','activity'] as const;
+const views=['overview','stores','journey','setup','checkout','treasury','activity'] as const;
 export function showView(view:string){if(!views.some(x=>x===view))view='overview';document.body.dataset.view=view;for(const v of views)element('view-'+v).hidden=v!==view;document.querySelectorAll<HTMLElement>('nav [data-view]').forEach(b=>{if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});if(location.hash!==`#${view}`)history.replaceState(null,'',`#${view}`);window.scrollTo({top:0,behavior:'instant'});}
 export type UIState={connected:boolean;key:string;busy:boolean;chainTime?:number;address?:string;balance?:bigint;customerKey?:string};
 let started=0;

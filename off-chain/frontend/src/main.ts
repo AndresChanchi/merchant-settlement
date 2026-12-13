@@ -66,12 +66,17 @@ function labels(){
  const es=root.lang==='es';
  const items:Record<string,string[]>={
   'new-store':['+ Comercio','+ Store'],'new-bill':['+ Factura','+ Invoice'],
-  'lookup':['Ver comercios de Preprod','Browse Preprod stores'],
-  'directory-note':['Cuentas públicas del protocolo. Revisa el identificador y el activo antes de pagar.','Public protocol accounts. Check the ID and asset before paying.'],
+  'lookup':['Comercios en Preprod →','Stores on Preprod →'],
+  'directory-note':['Comercios registrados','Registered stores'],
+  'return-home':['← Volver al inicio','← Back home'],
   'references':['Identificadores','Identifiers']
  };
  for(const [id,names] of Object.entries(items))element(id).textContent=names[es?0:1];
 }
 labels();
 document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',labels));
-element('lookup').onclick=async()=>{await (await import('./features/settlement/controller')).market()};
+async function storeCount(){
+ if(location.hash==='#stores')await (await import('./features/settlement/controller')).market();
+}
+window.addEventListener('hashchange',storeCount);
+void storeCount();

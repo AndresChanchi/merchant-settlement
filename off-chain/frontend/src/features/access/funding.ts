@@ -1,17 +1,18 @@
+import {poolV2,canRefill} from './refill.mjs';
 import {tickets,room} from './capacity.mjs';
 import {observe} from './tracking.mjs';
 import {status} from '../../app/view';
 import {providers} from './account.mjs';
 import {element as el} from '../../app/view';
-import {currentUser,place} from './access';
+import {currentUser,place,currentBalance} from './access';
 import {endpoint,request} from './sponsor.mjs';
 const text=(es:string,en:string)=>document.documentElement.lang==='es'?es:en;
 const query=new URLSearchParams(location.search);
 const pinned=import.meta.env.VITE_COMMUNITY_POOL?.trim();
 const relay=endpoint(import.meta.env.VITE_SPONSOR_URL?.trim(),location.origin);
-const original='b078b5fa0942e5b6dd3e3a3ffb1b28f557b07bcae3db18e75b6efa71a8cc2bc1.0';
-let ref=query.get('pool')||pinned||localStorage.getItem('ms:pool')||original;
-if(query.has('pool')&&!query.has('grant')&&query.get('pool')===(pinned||localStorage.getItem('ms:pool')||original)){
+const original=poolV2;
+let ref=query.get('pool')||pinned||original;
+if(query.has('pool')&&!query.has('grant')&&query.get('pool')===(pinned||original)){
  const clean=new URL(location.href);clean.searchParams.delete('pool');history.replaceState(null,'',clean);
 }
 const target=query.get('grant')||'';
@@ -87,6 +88,7 @@ export function bindFunding(){
    explorer.textContent=text('Ver fondo en Cardano','View fund on Cardano');explorer.hidden=false;
    if(!panel.open||!user||supporting||!x.tickets||!x.left)return;
    const wallets=providers((window as any).cardano);
+   if(user.id==='google'&&canRefill(currentBalance()))wallets.unshift(['',text('mi cuenta Google','my Google account')]);
    for(const [wallet,name] of wallets){
     if(wallet===user.id)continue;
     const button=document.createElement('button');
@@ -94,10 +96,10 @@ export function bindFunding(){
     button.onclick=async()=>{
      if(working||currentUser()!==user||id!==version)return;
      working=true;button.disabled=true;render();
-     write(text('Revisa y firma con la wallet que aporta el colateral.','Review and sign with the wallet providing collateral.'));
+     write(!wallet?text('Revisa la ayuda. Tu cuenta aporta la garantía.','Review your grant. Your account supplies collateral.'):text('Revisa y firma con la wallet que aporta el colateral.','Review and sign with the wallet providing collateral.'));
      try{
       const api=await import('../settlement/controller');
-      const tx=await api.poolTransaction(ref,user,user.address,wallet,cap()+1-x.left!);
+      const tx=await api.poolTransaction(ref,user,user.address,wallet||undefined,cap()+1-x.left!);
       if(!tx){write('');return}
       write(text('Enviada. Verificando en Cardano…','Submitted. Checking Cardano…')+' '+tx.hash);
       link.hidden=false;link.href='https://preprod.cardanoscan.io/transaction/'+tx.hash;link.textContent=text('Ver transacción','View transaction');
@@ -115,13 +117,55 @@ export function bindFunding(){
     };
     fallback.append(button);
    }
-   if(!automatic()&&!fallback.children.length)hint.textContent=text('Sin ejecutor activo. Usa el faucet oficial o abre una wallet de prueba con fondos.','No active executor. Use the official faucet or enable a funded test wallet.');
+   if(!automatic()&&!fallback.children.length)hint.textContent=text('Usa una invitación privada, el faucet o una wallet con fondos.','Use a private invitation, the faucet or a funded wallet.');
   }catch{
    if(id===version){limit=0;render()}
    if(id===version)say(text('Fondo sin verificar · revisa la red y la referencia ','Unverified pool · check network and reference ')+ref.slice(0,10)+'…');
   }finally{clearInterval(timer)}
  }
+ el('invite').hidden=['gateway.irys.xyz','testnet-gateway.irys.xyz'].includes(location.hostname);
+ const code=el('invite-code') as HTMLInputElement;
+ const generate=el('invite-new') as HTMLButtonElement;
+ const act=el('invite-act') as HTMLButtonElement;
+ const resetInvite=()=>{code.value='';(el('invite') as HTMLDetailsElement).open=false};
+ panel.addEventListener('close',resetInvite);
+ generate.onclick=async()=>{
+  const {encode,random}=await import('./identity.mjs');
+  code.value='INV1.'+encode(random(32));code.select();render();
+ };
+ act.onclick=async()=>{
+  const user=currentUser(),value=code.value.trim(),giving=supporting;
+  if(!user||working||!/^INV1[.][A-Za-z0-9_-]{43}$/.test(value)){
+   write(text('Revisa tu invitación privada.','Check your private invitation.'));return;
+  }
+  working=true;render();
+  try{
+   const api=await import('../settlement/controller');
+   const {voucher}=await import('./voucher.mjs');
+   const raw=value.slice(5);
+   const recipient=giving?(await voucher(raw)).address:'';
+   if(!panel.open||user!==currentUser()||code.value.trim()!==value)return;
+   const tx=giving?await api.poolTransaction(ref,user,undefined,undefined,undefined,1,false,false,recipient,true):await api.redeemStarter(raw,user);
+   if(!tx)return;
+   code.value='';
+   announce(text('Esperando confirmación · ','Waiting for confirmation · ')+tx.hash);
+   if(await observe(()=>api.included(tx.hash),sleep)){
+    localStorage.removeItem('ms:track:'+tx.hash);
+    confirmed(giving?text('Invitación financiada. Compártela en privado.','Invitation funded. Share privately.'):text('Invitación confirmada. Ya puedes pedir la ayuda del fondo.','Invitation confirmed. You can now request a grant.'));
+   }else announce(text('Pendiente. No repitas el envío. ','Pending. Do not resend. ')+tx.hash);
+  }catch(e){
+   const m=e instanceof Error?e.message:'';
+   announce(m.startsWith('Check ')?m:text('No se pudo completar la invitación. Verifica el código, el saldo y las confirmaciones.','Check invitation, balance and confirmations.'));
+  }finally{working=false;render()}
+ };
  function render(){
+  el('invite-title').textContent=supporting?text('Invitar a alguien sin saldo','Invite someone with no funds'):text('Tengo una invitación privada','I have a private invitation');
+  el('invite-help').textContent=supporting?text('Guarda el código antes de firmar. Envías 7 tADA de tu saldo. Quien tenga el código puede gastarlos. Compártelo solo después de la confirmación.','Save the code before signing. You send 7 tADA of your own funds. Anyone with the code can spend them. Share privately after confirmation.'):text('La invitación cubre la comisión y deja 5 tADA de garantía. Después solicita la ayuda con tu cuenta. Nunca pegues tu código de recuperación.','Your invitation covers the fee and sets aside 5 tADA as collateral. Then request a grant. Never enter your recovery code.');
+  generate.hidden=!supporting;generate.disabled=working;code.readOnly=supporting;code.type=supporting?'text':'password';
+  generate.textContent=text('Generar código privado','Generate private code');
+  act.disabled=working||supporting&&!code.value;
+  act.textContent=supporting?text('Ya guardé el código · Revisar 7 tADA','Code saved · Review 7 tADA'):text('Revisar invitación','Review invitation');
+
   el('sponsor-ui').hidden=!automatic()||supporting;
   el('fund-back').textContent=text('Volver a mi cuenta','Back to account');
   el('pool-execute').hidden=!supporting||!ref||!/^addr_test1[a-z0-9]{50,115}$/.test(target)||query.get('pool')!==ref;
@@ -143,7 +187,7 @@ export function bindFunding(){
   el('faucet').hidden=supporting;
   hint.textContent=supporting?(make.checked?text('La creación bloquea 10 tADA adicionales. Guarda la referencia del nuevo fondo. El fondo anterior sigue intacto.','Creation locks an additional 10 tADA. Save the new reference. The original fund stays intact.'):
    text('Cada aporte cubre una ayuda y 1 tADA para ejecutarla. Si falta garantía, separa 5 tADA en tu cuenta.','Each ticket covers a grant and 1 tADA for execution. If collateral is missing, set aside 5 tADA in your account.')):
-   automatic()?'':text('Otra cuenta con fondos puede firmar la ayuda sin cambiar tu sesión.','A funded account can sign the grant without switching your session.');
+   canRefill(currentBalance())&&currentUser()?.id==='google'?text('Puedes solicitar la ayuda con Google si tienes 5 tADA separados como garantía.','You can use Google with 5 tADA set aside as collateral.'):automatic()?'':text('Otra cuenta con fondos puede firmar la ayuda sin cambiar tu sesión.','A funded account can sign the grant without switching your session.');
   const info=el('sponsor-ui').querySelector('p')!;
   info.removeAttribute('data-i18n');info.textContent=grant()+text(' tADA de prueba · 5 quedan separados como garantía.',' test ADA · 5 set aside for collateral.');
   if(!el('pool-execute').hidden)hint.append(' · '+target);
@@ -213,7 +257,7 @@ export function bindFunding(){
  }
  function open(support=false){
   (el('account-box') as HTMLDialogElement).close();if(!working){next=null;link.hidden=true;write('')}
-  supporting=support;if(!working){make.checked=false;give.value=String(size())}render();panel.show();place(panel);void update();
+  resetInvite();supporting=support;if(!working){make.checked=false;give.value=String(size())}render();panel.show();place(panel);void update();
   if(automatic()&&!support&&!working)void interact(undefined,true);
  }
  el('top-up').onclick=()=>open();
@@ -240,6 +284,7 @@ export function bindFunding(){
  if(ref)void update();
  window.setInterval(()=>{if(ref&&!working&&!document.hidden&&!panel.open)void update(true)},45000);
  window.addEventListener('merchant-funds-updated',()=>void update());
+ window.addEventListener('merchant-balance-ready',()=>void update(true));
  el('provider-mode').addEventListener('change',()=>{if(ref)void update()});
  for(const id of ['pool-fund','pool-execute','split-ada','operator-send'])el(id).onclick=async()=>{
   if(working||!currentUser())return;

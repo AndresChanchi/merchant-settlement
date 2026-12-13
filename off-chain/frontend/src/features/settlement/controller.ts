@@ -1,3 +1,4 @@
+import {summary} from '../deployment/panel.mjs';
 import {activeSlot,bindOwner,newSlot,selectSlot,slots,syncSlot,unchanged} from '../deployment/journal';
 import {currentUser} from '../access/access';
 import {decodeAccount,decodeIntent} from '../deployment/recovery';
@@ -212,7 +213,7 @@ run('settings',async()=>{const w=await connected();invariant(!current().settings
 run('mint',async()=>{const w=await connected();onlyMerchant();invariant(!current().asset,'Asset already recorded');const address=field('customer');invariant(deserializeAddress(address).pubKeyHash!==connectedKey,'Select a different payment key');invariant(address.startsWith('addr_test1')&&deserializeAddress(address).pubKeyHash,'Customer testnet payment address required');const avatar=selected(address);const native={type:'sig' as const,keyHash:connectedKey};const asset={policy:resolveNativeScriptHash(native),name:'4d532d54455354'};note('info','Building native asset mint');const b=await new TxBuilder({network,provider}).build([mint.native({script:native,assets:{[asset.name]:40000n}}),guard.pubKey({keyHash:connectedKey}),output({address,value:{lovelace:avatar===undefined?5_000_000n:split[0],[assetUnit(asset)]:40000n}}),...(avatar===undefined?[]:[output({address,value:{lovelace:split[1]}})])],{payer:w});await send(b,'test-asset',{asset,customerAddress:address,avatar});});
 run('merchant',async()=>{const w=await connected();
  if(principal&&session&&session.utxos.reduce((sum,u)=>sum+qty(u,'lovelace'),0n)<12000000n){
-  status(tr('Para continuar, abre tu cuenta y solicita la segunda ayuda de 12 tADA.','Open your account and request the second 12 tADA grant to continue.'));
+  status(tr('Para continuar, abre tu cuenta y solicita otra ayuda del fondo.','Open your account and request another community grant to continue.'));
   element('top-up').click();return;
  }
  onlyMerchant();const p=protocol(w);const asset=current().asset;invariant(asset&&!current().account,'Need demo asset and no existing merchant');const c=await p.createAccount(await seed(w),asset,{members:[connectedKey],threshold:1},[connectedKey],5_000_000n);await send(c.built,'merchant',{account:c.datum});});
@@ -249,7 +250,7 @@ run('export',()=>{const m=current();let scripts:unknown=null;if(m.settings){cons
 render();
 
 import {poolState,community} from '../../../../src/merchant/community.js';
-export async function poolTransaction(ref:string,user:{id:string,address:string},target?:string,executor?:string,slot?:number,count=1,prepare=false,create=false,operator?:string){
+export async function poolTransaction(ref:string,user:{id:string,address:string},target?:string,executor?:string,slot?:number,count=1,prepare=false,create=false,operator?:string,starter=false){
  const v2=create||ref.startsWith('v2-');
  const size=v2?25:13;
  invariant(!busy&&!journal.pending,'Pending transaction');
@@ -263,18 +264,18 @@ export async function poolTransaction(ref:string,user:{id:string,address:string}
   if(!executor)invariant(fresh.address===user.address,'Account changed');
   await verifyWalletNetwork(fresh);
   const balance=fresh.utxos.reduce((sum,u)=>sum+qty(u,'lovelace'),0n);
-  if(operator!==undefined)invariant(operator.startsWith('addr_test1')&&deserializeAddress(operator).pubKeyHash&&operator!==user.address&&balance>25000000n,tr('Revisa la dirección del ejecutor y el saldo.','Check operator address and balance.'));
+  if(operator!==undefined)invariant(operator.startsWith('addr_test1')&&deserializeAddress(operator).pubKeyHash&&operator!==user.address&&balance>(starter?7000000n:25000000n),tr('Revisa la dirección del ejecutor y el saldo.','Check operator address and balance.'));
   if(!prepare&&!target&&!operator)invariant(balance>BigInt(count*size+(create?10:0))*1000000n,tr('Saldo insuficiente para el aporte y la comisión.','Not enough funds for this contribution and its fee.'));
   if(!executor&&user.id==='google'){invariant(k&&social()===k,'Session expired');principal=k;adopt(fresh)}
   const initial=!create||prepare?undefined:await seed(fresh.wallet,10_000_000n);
   if(initial)ref='v2-'+initial.input.txHash+'.'+initial.input.outputIndex;
-  const tx=operator?await new TxBuilder({provider,network}).build([
+  const tx=operator?await new TxBuilder({provider,network}).build(starter?[output({address:operator,value:{lovelace:7000000n}})]:[
    output({address:operator,value:{lovelace:20000000n}}),output({address:operator,value:{lovelace:5000000n}})
   ],{payer:fresh.wallet}):prepare?await new TxBuilder({provider,network}).build([
    output({address:fresh.address,value:{lovelace:5000000n}})
   ],{payer:fresh.wallet}):await community(provider,fresh.wallet,ref,initial,target,network,slot,count);
   invariant(BigInt(tx.fee)>0n&&BigInt(tx.fee)<=2000000n,'Fee limit');
-  const label=operator?'25 tADA (20 + 5) → '+operator:prepare?tr('Separar 5 tADA en tu propia cuenta','Separate 5 tADA in your own account'):
+  const label=operator?(starter?'7 tADA · '+tr('Invitación','Invitation')+' → ':'25 tADA (20 + 5) → ')+operator:prepare?tr('Separar 5 tADA en tu propia cuenta','Separate 5 tADA in your own account'):
    (initial?(count*size+10)+' tADA · 10 locked':target?(size-1)+' tADA → '+target:count*size+' tADA')+' · '+ref;
   const key='ms:pool:'+tx.txHash;
   invariant(!localStorage.getItem(key),'Check '+tx.txHash);
@@ -387,11 +388,23 @@ function drawBooks(){
  const buyer=activeSlot().includes(':buyer-');
  if(session)document.body.dataset.audience=buyer?'buyer':'seller';
  element('bookbar').hidden=!session;
+ const cards=element('overview-cards');
+ cards.replaceChildren();cards.hidden=!session||buyer;
+ if(session&&!buyer){
+  const names=[tr('Comercios','Stores'),tr('Borradores','Drafts'),tr('Facturas','Invoices')];
+  const title=document.createElement('strong');
+  title.textContent=(currentUser()?.name??'Preprod')+' · '+tr('En este navegador','On this browser');
+  cards.append(title);
+  summary(list).forEach((count,i)=>{
+   const tile=document.createElement('div'),n=document.createElement('b');
+   n.textContent=String(count);tile.append(n,names[i]);cards.append(tile);
+  });
+ }
  select.replaceChildren();
  for(const {key,state} of list){
   const x=state.confirmed;
   const store=x.account?.marker.slice(0,8)??tr('Borrador','Draft');
-  const title=x.account?(key.includes(':buyer-')?tr('Compra','Purchase'):tr('Comercio','Store'))+' '+store:tr('Borrador ','Draft ')+key.slice(-4);
+  const title=x.account?(key.includes(':buyer-')?tr('Compra','Purchase'):tr('Comercio','Store'))+' '+store:tr('Borrador ','Draft ')+(key.endsWith(':home')?tr('inicial','01'):key.slice(-4));
   const bill=x.intent?' · #'+x.intent.terms.marker.slice(0,6)+' · '+t(x.phase??'none'):'';
   select.add(new Option(title+bill+(state.pending?' · …':''),key,false,key===activeSlot()));
  }
@@ -470,32 +483,17 @@ export async function market(){
   const settings={policyId:(element('recover-policy') as HTMLInputElement).defaultValue,address:(element('recover-address') as HTMLInputElement).defaultValue,tokenName:'73657474696e6773'};
   await verifySettings(source,settings);
   const scripts=deriveScripts(new TxBuilder({provider:source,network}),settings);
-  const [stores,bills,time]=await Promise.all([source.fetchAddressUTxOs(scripts.merchantAddress),source.fetchAddressUTxOs(scripts.paymentAddress),chainTime(source)]);
-  const rows=new Map<string,{account:Account,row:HTMLElement}>();
+  const stores=await source.fetchAddressUTxOs(scripts.merchantAddress);
+  const rows=new Set<string>();
   for(const u of stores){
    try{
     const a=decodeAccount(u);
     if(u.output.address!==scripts.merchantAddress||u.output.amount.length!==2||qty(u,scripts.merchantPolicy+a.marker)!==1n||a.root.threshold!==1||a.root.members.length!==1)continue;
-    const row=document.createElement('article');
-    const label=document.createElement('strong');
-    label.textContent=tr('Comercio ','Store ')+a.marker.slice(0,12);label.title=a.marker;
-    row.append(label);
-    rows.set(a.marker,{account:a,row});
-   }catch{/* unrecognised outputs */}
+    rows.add(a.marker);
+   }catch{/* invalid outputs are excluded */}
   }
-  for(const u of bills){
-   try{
-    const i=decodeIntent(u),x=i.terms,item=rows.get(x.merchant);
-    if(!item||i.customer||x.expiresAt<=BigInt(time)||assetUnit(x.asset)!==assetUnit(item.account.asset)||u.output.address!==scripts.paymentAddress||u.output.amount.length!==2||qty(u,scripts.paymentPolicy+x.marker)!==1n||qty(u,'lovelace')!==x.reserveAda)continue;
-    const link=document.createElement('a');
-    link.href=requestId({policy:settings.policyId,address:settings.address,merchant:x.merchant,payment:x.marker});
-    link.textContent=tr('Revisar ','Review ')+x.gross+' · #'+x.marker.slice(0,8);
-    item.row.append(link);
-   }catch{/* unrelated or malformed datum */}
-  }
-  list.replaceChildren(...Array.from(rows.values(),x=>x.row));
-  if(!rows.size)list.textContent=tr('Sin comercios verificables en esta consulta.','No verifiable stores in this response.');
- }catch(e){list.textContent=tr('No se pudo consultar la red. ','Network query failed. ')+safeError(e)}
+  list.textContent=String(rows.size);
+ }catch{list.textContent=tr('Consulta no disponible','Count unavailable')}
 }
 
 document.querySelectorAll('nav [data-view=setup],nav [data-view=treasury]').forEach(link=>link.addEventListener('click',()=>{
@@ -504,3 +502,25 @@ document.querySelectorAll('nav [data-view=setup],nav [data-view=treasury]').forE
  document.body.dataset.audience='seller';
  showView((link as HTMLElement).dataset.view!);
 }));
+
+export async function redeemStarter(code:string,user:{address:string}){
+ invariant(!busy&&!journal.pending&&currentUser()===user,'Pending or disconnected');
+ busy=true;
+ try{
+  initProvider();await preprod();
+  const {voucher,claim}=await import('../access/voucher.mjs');
+  const bank=await voucher(code);
+  const inputs=await provider.fetchAddressUTxOs(bank.address);
+  const {tx,wallet}=await claim(bank,inputs,user.address,new TxBuilder({provider,network}),7000000n);
+  const key='ms:track:'+tx.txHash;
+  invariant(!localStorage.getItem(key),'Check '+tx.txHash);
+  if(!await reviewTransaction(display({action:tr('Recibir invitación','Redeem invitation'),txId:tx.txHash,feeLovelace:String(tx.fee),outputs:tx.outputs})))return;
+  invariant(currentUser()===user,'Account changed');
+  wallet.approve(tx.txHash);
+  await tx.sign({partial:false});
+  invariant(currentUser()===user,'Account changed');
+  localStorage.setItem(key,user.address);
+  try{await tx.submit()}catch{throw Error('Check Preprod · '+tx.txHash)}
+  return {hash:tx.txHash};
+ }finally{busy=false;render()}
+}

@@ -38,6 +38,10 @@
   "dependencies": {
     "@contracts-library/meshjs": "0.2.0",
     "@meshsdk/core": "2.0.1",
+    "create-hash": "1.2.0",
+    "create-hmac": "1.1.7",
+    "pbkdf2": "3.1.7",
+    "randombytes": "2.1.0",
     "dotenv": "^16.4.0"
   },
   "devDependencies": {

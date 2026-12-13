@@ -27,6 +27,13 @@ export default defineConfig(({mode}) => {
             );
             const pkg = match?.[1];
             if (!pkg) return;
+            if (
+              /^libsodium(?:-wrappers)?(?:-sumo)?$/.test(pkg) ||
+              pkg.startsWith('@harmoniclabs/') || pkg.startsWith('@noble/') || pkg.startsWith('@scure/')
+            ) {
+              return 'vendor-' + pkg.replace(/[^a-zA-Z0-9_-]/g, '-');
+            }
+
 
             if (/^@(meshsdk|cardano-sdk|emurgo|dcspark|scalus)\//.test(pkg)) {
               return 'vendor-' + pkg.replace(/[^a-zA-Z0-9_-]/g, '-');

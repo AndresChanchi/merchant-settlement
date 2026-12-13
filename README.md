@@ -7,6 +7,27 @@
 Programmable, non-custodial merchant treasury and
 settlement infrastructure.
 
+## Hackathon submission provenance
+
+The deadline snapshot is
+[a0c7cec](https://github.com/AndresChanchi/merchant-settlement/commit/a0c7cec1cfec86b276f5835b082666ad8496cd08),
+recorded locally on December 13, 2026, at 12:55:33 COT,
+before the 13:00 deadline.
+
+Submission was delayed while experimenting with decentralized
+frontend distribution on Irys Devnet. Although a live URL was
+optional, I wanted to provide judges with direct access to
+the application without relying on conventional hosting.
+
+Subsequent packaging, deployment and CI corrections are
+separate from the deadline implementation.
+
+Judges can reproduce the original implementation by checking
+out the exact snapshot and following the
+[release runbook](docs/RELEASE.md).
+
+[Compare subsequent changes](https://github.com/AndresChanchi/merchant-settlement/compare/a0c7cec1cfec86b276f5835b082666ad8496cd08...main).
+
 ## Try it on Cardano Preprod
 
 **Decentralized finance, accessible to Web2 users.**

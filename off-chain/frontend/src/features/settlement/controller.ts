@@ -72,12 +72,12 @@ async function connected(){
 function onlyMerchant(){invariant(connectedKey===current().merchantKey,'Connect the merchant wallet');}
 function protocol(w:WalletSession['wallet']){const settings=current().settings;invariant(settings,'Launch Settings first');return new MerchantProtocol({provider,network,wallet:w,settings});}
 const qty=(u:UTxO,unit:string)=>BigInt(u.output.amount.find(x=>x.unit===unit)?.quantity??'0');
-async function seed(w:WalletSession['wallet']){
+async function seed(w:WalletSession['wallet'],minimum=1_000_000n){
   const collateral=await w.getCollateral();
   const reserved=new Set(collateral.map(x=>`${x.input.txHash}#${x.input.outputIndex}`));
   const utxos=await w.getUtxos();
-  const u=utxos.find(x=>x.output.amount.length===1&&qty(x,'lovelace')>=10_000_000n&&!reserved.has(`${x.input.txHash}#${x.input.outputIndex}`));
-  invariant(u,'Need a non-collateral ADA-only UTxO of at least 10 tADA');return u;
+  const u=utxos.find(x=>x.output.amount.length===1&&qty(x,'lovelace')>=minimum&&!reserved.has(`${x.input.txHash}#${x.input.outputIndex}`));
+  invariant(u,'Need a non-collateral ADA-only seed UTxO; the builder checks total funds');return u;
 }
 async function exact(address:string,unit:string,quantity:bigint,txId?:string){
   const xs=(await provider.fetchAddressUTxOs(address,unit)).filter(x=>qty(x,unit)===quantity&&(!txId||x.input.txHash===txId));
@@ -194,7 +194,7 @@ export async function poolTransaction(ref:string,user:{id:string,address:string}
   await verifyWalletNetwork(fresh);
   invariant(fresh.collateral.length,'Collateral required for funding or executing');
   if(user.id==='google')principal=k;
-  const initial=ref?undefined:await seed(fresh.wallet);
+  const initial=ref?undefined:await seed(fresh.wallet,10_000_000n);
   if(initial)ref=initial.input.txHash+'.'+initial.input.outputIndex;
   const tx=await community(provider,fresh.wallet,ref,initial,target);
   invariant(BigInt(tx.fee)>0n&&BigInt(tx.fee)<=2000000n,'Fee limit');

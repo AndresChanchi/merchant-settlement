@@ -19,3 +19,50 @@ Each update competes for the same output. Resolve the latest marked state after 
 ## Acceptance
 
 Verify mint, additional donation, two grants, third refusal with available funds, wrong history, replay and an untrusted recipient substitution. Exercise a near-capacity state under live protocol parameters before increasing deposits. Record the mint hash, seed, policy, address and inclusion evidence only after Preprod validation. Keep merchant and sponsorship assets separate.
+
+## Autonomous execution adapter (release candidate)
+
+A separately funded executor can run the optional HTTP adapter in
+`off-chain/scripts/sponsor/`. It accepts only a pinned pool, payment address
+and explicit grant slot (1 or 2), constructs the existing `community` transaction,
+and never accepts caller-provided CBOR, fee, signing key or transaction outputs.
+The executor owns only its disposable Preprod wallet. Fee must be positive
+and at most 1 tADA; a dedicated 5 tADA collateral UTxO is required. The ledger
+remains authoritative for recipient, quota and reserve. The adapter cannot
+withdraw a merchant treasury. No changes to the existing validators or policy IDs.
+
+The process serializes submissions, records the expected transaction hash
+before broadcast, and reconciles its validity, marker and two grant outputs.
+Pending or ambiguous submissions block new submissions; never automatically
+build a replacement. Confirmed receipts are observed inclusion, not finality.
+A failed script receipt is terminal for this adapter. An operator must inspect
+unknown results independently; no journal deletion/reset command is provided.
+
+One request per payment key and slot is idempotent in this journal. The second
+slot requires a confirmed first slot. The durable operator budget defaults
+to ten attempts (max 40); the in-memory IP rate defaults to four/hour.
+Origin allowlisting is a browser boundary, not authentication. A caller may
+request a grant for someone else; no Google tokens, subjects or credentials
+are collected. This is abuse mitigation, not Sybil resistance. Fresh keys,
+other executors and independent pools are not globally rate limited. Public
+deployment needs an HTTPS reverse proxy with its own rate limits; forwarded
+IP headers are intentionally not trusted by this adapter.
+
+The static client pins the pool and executor endpoint at build time, requests
+the first grant after explicit Get test funds click, and polls receipts.
+A second grant requires another explicit click. The user independently
+refreshes balance and can inspect the transaction in an explorer. Manual
+funding and external faucet remain available. The endpoint is optional and
+replaceable, not a financial authority or decentralized discovery mechanism.
+A grant provides ADA, not the invoice native asset. Two grants do not guarantee
+that every seller setup operation can be funded; actual selection, min ADA
+and fees remain ledger constraints.
+
+
+**Permissionless execution checkpoint.** The pool has no key or administrator. Any
+funded participant can execute a grant, with or without the optional HTTP adapter.
+The adapter uses an existing dedicated testnet signer supplied via stdin, never
+creates or stores a wallet, and keeps only a local public-reference journal.
+The ledger quota is read across independent executors; the exact consumed state
+must match the requested slot. Public HTTPS endpoint configuration is still needed
+for automatic execution from a static public site; no discovery registry exists.

@@ -29,10 +29,12 @@ function start(){
  button.textContent='Google';
  const drive=document.createElement('button');drive.type='button';drive.id='drive-entry';drive.textContent='Google + Drive';
  button.className='google-entry';
- slot.replaceChildren(button,drive);
+ const recovery=document.createElement('details');recovery.id='legacy-recovery';recovery.hidden=!secret;
+ const summary=document.createElement('summary');summary.textContent=copy('Recuperar una cuenta anterior','Recover an earlier account');
+ recovery.append(summary,drive);slot.replaceChildren(button,recovery);
  drive.hidden=!secret;
  function describe(){
-  if(secret)return;
+  summary.textContent=copy('Recuperar una cuenta anterior','Recover an earlier account');
   const hint=el('guest').querySelector('p');
   if(hint){
    hint.removeAttribute('data-i18n');
@@ -87,7 +89,7 @@ function start(){
    account=key;
    until=data.until;
    window.setTimeout(end,(until-now())*1000);
-   signedIn('google',backup?'Google + Drive':copy('Google local','Local Google'),key.address);
+   signedIn('google',backup?'Google + Drive':'Google',key.address);
    void refresh();
   }catch(e){
    if(attempt!==generation||e instanceof Error&&e.message==='OAuth')return;
@@ -130,11 +132,13 @@ function draw(){
  const balance=balanceLabel(coins,document.documentElement.lang);
  el('balance').textContent=balance;
  el('account-access').textContent=active.name+' · '+balance;
+ el('funding-needed').hidden=coins===undefined||coins>=12_000_000n;
+ el('funding-needed').textContent=copy('¿Necesitas ADA para empezar? Solicita fondos de prueba.','Need ADA to get started? Request test funds.');
 }
 export function currentUser(){return active}
 let pending='';
 function signedIn(id:string,name:string,address:string){
- active={id,name,address};
+ active={id,name,address};coins=undefined;
  const picker=el('recipient') as HTMLSelectElement;
  picker.replaceChildren(new Option(name,id,true,true));
  el('account-access').removeAttribute('data-i18n');
@@ -144,7 +148,7 @@ function signedIn(id:string,name:string,address:string){
  el('access-address').textContent=address;
  (el('explore-user') as HTMLAnchorElement).href='https://preprod.cardanoscan.io/address/'+address;
  draw();
- if(pending){const intent=pending;pending='';queueMicrotask(()=>el(intent).click())}
+ if(pending){const intent=pending;pending='';queueMicrotask(async()=>{if(id==='google')await refresh();if(active?.address===address)el(intent).click()})}
 }
 async function refresh(){
  const previous=active;
@@ -204,7 +208,7 @@ export function bindAccess(){
  }
  el('account-access').onclick=open;
  el('start-real').onclick=open;
- for(const [id,intent] of [['sell','personal-connect'],['buy','personal-pay'],['pool-open','top-up']]){
+ for(const [id,intent] of [['sell','personal-connect'],['buy','personal-pay'],['pool-open','pool-support']]){
   el(id).onclick=()=>{
    if(active){el(intent).click();return}
    pending=intent;
@@ -233,7 +237,7 @@ export function bindAccess(){
   }else showView('activity');
   const engine=await import('../settlement/controller');
   if(!current().intent)await engine.dispatch('recover');
-  if(current().intent)await engine.dispatch(active.id==='google'?'social':'connect');
+  if(current().intent){if(active.id==='google'&&coins===0n){el('top-up').click();return;}await engine.dispatch(active.id==='google'?'social':'connect');}
  };
  for(const id of ['account-box','funding']){
   const panel=el(id) as HTMLDialogElement;
@@ -253,12 +257,14 @@ export function bindAccess(){
  el('scan').onclick=scan;
  el('logout-access').onclick=end;
  el('refresh-user').onclick=refresh;
+ window.addEventListener('merchant-funds-updated',()=>void refresh());
  el('copy-user').onclick=async()=>{
   try{await navigator.clipboard.writeText(active!.address);el('copy-user').textContent=t('copied')}
   catch{getSelection()?.selectAllChildren(el('access-address'))}
  };
  el('personal-connect').onclick=async()=>{
   if(!active)return;
+  if(active.id==='google'&&coins===0n){el('top-up').click();return;}
   d.close();document.body.dataset.audience='seller';el('bill-entry').hidden=true;el('role-guide').textContent='';showView('setup');
   const engine=await import('../settlement/controller');
   await engine.dispatch(active.id==='google'?'social':'connect');

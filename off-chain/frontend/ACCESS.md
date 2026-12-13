@@ -24,3 +24,23 @@ References
 - https://github.com/AndresChanchi/vaultchain-sovereign-agent/blob/f45c200e96c18836992fe7f62844b0bd8fb7ce06/frontend/src/hooks/web3/useOAuthLogin.ts
 
 The hosted site needs a CORS-capable Preprod provider. Public Koios access is subject to availability. Configure an external endpoint or enter a provider key in the workspace if needed. Practice and operator demos are optional.
+
+## Unified access and sponsorship
+
+Google is the normal sign-in button. Existing Google + Drive accounts remain
+under the recovery disclosure on private builds with the legacy secret; no
+keys are migrated or silently changed. Public builds must omit the secret.
+An explicit Get test funds click can request the first 12 tADA grant through
+the configured executor. Receipt status is separate from live wallet balance.
+The client sends only pool seed, public address and grant slot. No Google
+credential is sent to the executor. See `spec/community.md` and the sponsor
+operator runbook. No new proof of Google identity or zkLogin is claimed.
+
+
+**Permissionless execution checkpoint.** The pool has no key or administrator. Any
+funded participant can execute a grant, with or without the optional HTTP adapter.
+The adapter uses an existing dedicated testnet signer supplied via stdin, never
+creates or stores a wallet, and keeps only a local public-reference journal.
+The ledger quota is read across independent executors; the exact consumed state
+must match the requested slot. Public HTTPS endpoint configuration is still needed
+for automatic execution from a static public site; no discovery registry exists.

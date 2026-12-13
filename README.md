@@ -231,3 +231,19 @@ Run `mise exec -- just verify-preprod` for a fresh read. The four checkout opera
    Key rotation and multiple concurrent lots require the protocol API.
 
 [Business pitch](docs/pitch.pdf) · [Acceptance and roadmap](docs/ROADMAP.md)
+
+## Autonomous test sponsorship
+
+An optional, independently operated Preprod executor can process grants from
+the pinned community pool without manual recipient links. See the
+[operator runbook](off-chain/scripts/sponsor/README.md). This is a release
+candidate until actual ledger receipts and the new test gates are recorded.
+
+
+**Permissionless execution checkpoint.** The pool has no key or administrator. Any
+funded participant can execute a grant, with or without the optional HTTP adapter.
+The adapter uses an existing dedicated testnet signer supplied via stdin, never
+creates or stores a wallet, and keeps only a local public-reference journal.
+The ledger quota is read across independent executors; the exact consumed state
+must match the requested slot. Public HTTPS endpoint configuration is still needed
+for automatic execution from a static public site; no discovery registry exists.

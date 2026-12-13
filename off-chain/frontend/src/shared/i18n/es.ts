@@ -42,6 +42,7 @@ export const es : Record<TranslationKey, string> = {
   pickRole: "Elige tu papel",
   testAccount: "Google crea una cuenta solo en este navegador. Si borras sus datos, pierdes el acceso. Google + Drive abre otra cuenta recuperable.",
   cancelLogin: "Cancelar",
+  sponsorInfo: "Recibe 7 ADA de prueba para transacciones y 5 en una salida separada para collateral. El ejecutor paga su propia comisión de red.",
   topUp: "Obtener fondos de prueba",
   copyUser: "Copiar dirección",
   refreshUser: "Actualizar saldo",

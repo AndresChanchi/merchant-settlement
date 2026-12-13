@@ -41,6 +41,7 @@ export const en = {
   pickRole: "Choose your role",
   testAccount: "Google creates a browser-only account. Clearing site data loses access. Google + Drive opens a separate recoverable account.",
   cancelLogin: "Cancel",
+  sponsorInfo: "Receive 7 test ADA for transactions and 5 in a separate output for collateral. The relay pays its own network fee.",
   topUp: "Get test funds",
   copyUser: "Copy address",
   refreshUser: "Refresh balance",

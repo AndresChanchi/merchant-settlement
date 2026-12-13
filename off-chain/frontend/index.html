@@ -49,7 +49,7 @@
 <h2 id="account-name"></h2><p id="balance" role="status"></p>
 <output id="access-address"></output>
 <button id="copy-user" data-i18n="copyUser"></button>
-<button id="top-up" class="primary" data-i18n="topUp"></button>
+<p id="funding-needed" hidden></p><button id="top-up" class="primary" data-i18n="topUp"></button><button id="pool-support" hidden type="button"></button>
 <button id="personal-connect" data-i18n="sell"></button><button id="personal-pay" data-i18n="buy"></button>
 <button id="refresh-user" data-i18n="refreshUser"></button>
 <a id="explore-user" rel="noopener noreferrer" target="_blank" data-i18n="exploreUser"></a>
@@ -57,13 +57,15 @@
 </section></dialog>
 <dialog id="funding" class="sheet">
 <button class="x" aria-label="Close">×</button><h2 data-i18n="poolTitle"></h2>
+<section id="sponsor-ui" hidden><p data-i18n="sponsorInfo"></p><button id="sponsor-claim" class="primary" type="button" disabled></button><button id="sponsor-status" type="button"></button><a id="sponsor-tx" target="_blank" rel="noopener noreferrer" hidden></a></section>
+<details id="pool-advanced"><summary id="pool-advanced-summary"></summary>
 <p id="pool-copy"></p>
 <button id="pool-request" class="primary" data-i18n="ask"></button>
 <button id="pool-execute" hidden data-i18n="execute"></button>
 <button id="pool-fund"></button>
 <button id="pool-copy-link" data-i18n="poolShare"></button>
 <a id="faucet" href="https://docs.cardano.org/cardano-testnet/tools/faucet/" target="_blank" rel="noreferrer" data-i18n="faucet"></a>
-<output id="fund-result" role="status"></output></dialog>
+</details><output id="fund-result" role="status"></output></dialog>
 <select id="recipient" hidden><option value="google">Google</option></select>
 <dialog id="choose-role" class="sheet"><button class="x" aria-label="Close">×</button><h2 data-i18n="pickRole"></h2><div hidden><div class="practice-controls">
 <label for="journey-mode" data-i18n="chooseMode"></label>

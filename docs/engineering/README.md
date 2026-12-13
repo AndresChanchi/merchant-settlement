@@ -6,6 +6,20 @@ Git history. The repository, not an earlier conversation or this checkpoint,
 is authoritative. This page records the last observed checkpoint; verify HEAD
 and working-tree status before changing anything.
 
+## 2026-12-12 · Autonomous sponsorship candidate
+
+Read `spec/community.md` and `off-chain/scripts/sponsor/README.md`. The new
+relay is optional and cannot sign arbitrary requests. It uses the same pool
+validator and Mesh constructor. The UI pins the pool and calls the relay
+after the user asks for funds; previous Drive accounts remain recoverable.
+The previous owner reported 48/48 Vitest tests on `d0bb883`, including both
+mandatory Yaci integrations, and successful browser checks. That is the
+baseline, not evidence of the new adapter running on Preprod. Record exact
+new SHA, fresh aggregate tests and actual grant receipts only after execution.
+Next gates: real funded relay, first and second grant, third denial, provider
+outage/restart recovery and resource measurements. Keep zkLogin, distributed
+relay discovery, true Sybil resistance and Irys publication as separate gates.
+
 ## 2026-12-12 · Community fund and checkout
 
 Read [account modes](../../off-chain/frontend/ACCESS.md) and [reserve rules](../../spec/community.md) first. This checkpoint supersedes earlier instructions for prepaid codes, mandatory passkeys and local operator funding. Legacy test helpers remain for regression tests. The live checkout uses the existing Merchant Settlement builders. Practice and historical receipts are separate judge tools. Sellers set up invoices and withdraw proceeds. Buyers inspect payment references and fund invoices. Relaying is a permissionless transaction function. The treasury is contract state.
@@ -227,3 +241,12 @@ historical replay have distinct trust boundaries. Local private configuration
 and actor journals are intentionally absent from a fresh checkout. A green
 unit suite is insufficient for release. Keep the identity registry on a
 separate branch until its own public deployment evidence exists.
+
+
+**Permissionless execution checkpoint.** The pool has no key or administrator. Any
+funded participant can execute a grant, with or without the optional HTTP adapter.
+The adapter uses an existing dedicated testnet signer supplied via stdin, never
+creates or stores a wallet, and keeps only a local public-reference journal.
+The ledger quota is read across independent executors; the exact consumed state
+must match the requested slot. Public HTTPS endpoint configuration is still needed
+for automatic execution from a static public site; no discovery registry exists.

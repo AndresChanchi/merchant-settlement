@@ -22,11 +22,25 @@ with sync_playwright() as p:
   context=browser.new_context(viewport={'width':width,'height':840})
   errors=[]
   auth={}
+  sponsor_calls=[]
+  sponsor_pool='a'*64+'.0'
   def route(r):
    u=urlsplit(r.request.url)
    headers={'access-control-allow-origin':origin,'access-control-allow-headers':'authorization, content-type','access-control-allow-methods':'GET, POST, OPTIONS'}
    if r.request.method=='OPTIONS':
     return r.fulfill(status=204,headers=headers)
+   if u.port==5175 and u.path in ('/claim','/status'):
+    assert os.environ.get('SPONSOR_BROWSER_TEST')
+    payload=r.request.post_data_json
+    assert payload['pool']==sponsor_pool and payload['address'].startswith('addr_test1v')
+    assert set(payload)==({'pool','address','slot'} if u.path=='/claim' else {'pool','address'})
+    if u.path=='/claim':
+     assert payload['slot']==1 and not sponsor_calls
+     sponsor_calls.append(payload)
+     data=dict(pool=sponsor_pool,state='pending',count=1,next=None,hash='c'*64)
+    elif sponsor_calls:data=dict(pool=sponsor_pool,state='confirmed',count=1,next=2,hash='c'*64)
+    else:data=dict(pool=sponsor_pool,state='ready',count=0,next=1)
+    return r.fulfill(json=data,headers=headers)
    if u.hostname=='accounts.google.com':
     auth.update({k:v[0] for k,v in parse_qs(u.query).items()})
     assert auth['redirect_uri']==origin+'/auth/callback.html'
@@ -80,6 +94,17 @@ with sync_playwright() as p:
   page.wait_for_selector('#access-address:visible')
   device=page.inner_text('#access-address')
   assert auth['scope']=='openid email profile' and device.startswith('addr_test1v')
+  if os.environ.get('SPONSOR_BROWSER_TEST'):
+   page.click('#top-up')
+   expect(page.locator('#fund-result')).to_contain_text('confirmó',timeout=20000)
+   expect(page.locator('#sponsor-claim')).to_contain_text('segunda ayuda')
+   assert len(sponsor_calls)==1 and not page.locator('#pool-advanced').evaluate('(e)=>e.open')
+   page.keyboard.press('Escape')
+   page.click('#account-access')
+   page.click('#top-up')
+   expect(page.locator('#fund-result')).to_contain_text('confirmó',timeout=15000)
+   assert len(sponsor_calls)==1
+   page.keyboard.press('Escape')
   page.reload()
   page.click('#account-access')
   page.click('.google-entry')
@@ -92,6 +117,7 @@ with sync_playwright() as p:
    print('PASS public ID token',width)
    context.close()
    continue
+  page.click('#legacy-recovery summary')
   page.click('#drive-entry')
   try:page.wait_for_selector('#access-address:visible')
   except Exception:

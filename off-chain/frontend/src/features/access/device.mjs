@@ -2,7 +2,7 @@ import {random} from './identity.mjs';
 import {derive} from './passkey.mjs';
 
 // Serialize first use across tabs. Only structured-cloned CryptoKeys persist.
-export async function deviceKey(id){
+export async function deviceKey(id,existing=false){
  const db=await new Promise((resolve,reject)=>{
   const open=indexedDB.open('ms-preprod-device',1);
   open.onupgradeneeded=()=>open.result.createObjectStore('accounts');
@@ -20,6 +20,7 @@ export async function deviceKey(id){
    let chosen;
    get.onsuccess=()=>{
     chosen=get.result??candidate;
+    if(existing&&!get.result){tx.abort();return}
     if(!get.result)store.add(chosen,id);
    };
    tx.oncomplete=()=>resolve(chosen);

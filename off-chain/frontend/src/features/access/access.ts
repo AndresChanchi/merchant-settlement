@@ -1,3 +1,10 @@
+import {resume} from './resume.mjs';
+const sessionKey='ms:preprod:login:v1';
+let expiry=0;
+function expire(){
+ clearTimeout(expiry);
+ expiry=window.setTimeout(end,Math.max(0,(until-now())*1000));
+}
 import {readRequest} from '../../../../src/merchant/request.js';
 import {balanceLabel,providers} from './account.mjs';
 import {authorize,exchange} from './google.mjs';
@@ -16,6 +23,7 @@ function reset(){
  window.dispatchEvent(new Event('merchant-logout'));
 }
 function end(){
+ localStorage.removeItem(sessionKey);
  reset();
  location.reload();
 }
@@ -26,7 +34,7 @@ function start(){
  const slot=el('google-button');
  const button=document.createElement('button');
  button.type='button';
- button.textContent='Google';
+ button.textContent=copy('Continuar con Google','Continue with Google');
  const drive=document.createElement('button');drive.type='button';drive.id='drive-entry';drive.textContent='Google + Drive';
  button.className='google-entry';
  const recovery=document.createElement('details');recovery.id='legacy-recovery';recovery.hidden=!secret;
@@ -34,6 +42,7 @@ function start(){
  recovery.append(summary,drive);slot.replaceChildren(button,recovery);
  drive.hidden=!secret;
  function describe(){
+  button.textContent=copy('Continuar con Google','Continue with Google');
   summary.textContent=copy('Recuperar una cuenta anterior','Recover an earlier account');
   const hint=el('guest').querySelector('p');
   if(hint){
@@ -88,7 +97,9 @@ function start(){
    localStorage.setItem(pin,key.address);
    account=key;
    until=data.until;
-   window.setTimeout(end,(until-now())*1000);
+   expire();
+   if(!backup)localStorage.setItem(sessionKey,JSON.stringify({client,id:data.id,address:key.address,until}));
+   else localStorage.removeItem(sessionKey);
    signedIn('google',backup?'Google + Drive':'Google',key.address);
    void refresh();
   }catch(e){
@@ -121,6 +132,7 @@ function begin(abort=()=>{}){
  el('connecting').hidden=false;
  function tick(){
   const seconds=Math.floor((performance.now()-started)/1000);
+  el('elapsed').classList.toggle('late',seconds>=15);
   el('elapsed').textContent=seconds<15?copy('Esperando autorización','Waiting for approval')+' · '+seconds+' s':
    copy('Está tardando. Revisa la ventana abierta.','Taking longer. Check the open window.')+' '+seconds+' s';
  }
@@ -136,9 +148,12 @@ function draw(){
  el('funding-needed').textContent=copy('¿Necesitas ADA para empezar? Solicita fondos de prueba.','Need ADA to get started? Request test funds.');
 }
 export function currentUser(){return active}
+let restoring=false;
 let pending='';
 function signedIn(id:string,name:string,address:string){
  active={id,name,address};coins=undefined;
+ if(id!=='google'&&!restoring)localStorage.setItem(sessionKey,JSON.stringify({wallet:id,address,until:now()+900}));
+ document.body.dataset.signed='yes';
  const picker=el('recipient') as HTMLSelectElement;
  picker.replaceChildren(new Option(name,id,true,true));
  el('account-access').removeAttribute('data-i18n');
@@ -154,13 +169,21 @@ async function refresh(){
  const previous=active;
  if(!previous)return;
  const version=++revision;
- el('balance').textContent=copy('Consultando saldo…','Checking balance…');
+ const started=Date.now();
+ const show=()=>{
+  if(version!==revision)return;
+  const sec=Math.floor((Date.now()-started)/1000);
+  el('balance').classList.toggle('late',sec>=8);
+  if(coins===undefined||sec>=8)el('balance').textContent=(sec>=8?copy('La red tarda más de lo normal','Network is taking longer'):copy('Consultando saldo','Checking balance'))+' · '+sec+' s';
+ };
+ show();const interval=window.setInterval(show,1000);
  try{
   const engine=await import('../settlement/controller');
   const value=await engine.balanceFor(previous.id,previous.address);
   if(version===revision)coins=value;
  }catch{if(version===revision)coins=undefined}
- if(version===revision)draw();
+ clearInterval(interval);
+ if(version===revision){el('balance').classList.remove('late');draw()}
 }
 function scan(){
  const list=el('wallet-list');
@@ -206,7 +229,7 @@ export function bindAccess(){
   if(d.open){d.close();return}
   d.show();place(d);
  }
- el('account-access').onclick=open;
+ el('account-access').onclick=()=>{pending='';open()};
  el('start-real').onclick=open;
  for(const [id,intent] of [['sell','personal-connect'],['buy','personal-pay'],['pool-open','pool-support']]){
   el(id).onclick=()=>{
@@ -256,10 +279,15 @@ export function bindAccess(){
  d.addEventListener('close',()=>{pending='';stop();status('')});
  el('scan').onclick=scan;
  el('logout-access').onclick=end;
- el('refresh-user').onclick=refresh;
+ el('access-address').onclick=()=>el('copy-user').click();
+ window.addEventListener('storage',e=>{if(e.key===sessionKey||e.key===null){reset();location.reload()}});
+ window.setInterval(()=>{if(!document.hidden&&active)void refresh()},35000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active)void refresh()});
+ el('provider-mode').addEventListener('change',()=>void refresh());
+ void restore();
  window.addEventListener('merchant-funds-updated',()=>void refresh());
  el('copy-user').onclick=async()=>{
-  try{await navigator.clipboard.writeText(active!.address);el('copy-user').textContent=t('copied')}
+  try{await navigator.clipboard.writeText(active!.address);el('copy-user').textContent='✓';setTimeout(()=>el('copy-user').textContent='⧉',1600)}
   catch{getSelection()?.selectAllChildren(el('access-address'))}
  };
  el('personal-connect').onclick=async()=>{
@@ -273,6 +301,32 @@ export function bindAccess(){
  document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',draw));
  window.addEventListener('pagehide',()=>{stop();reset()});
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+}
+
+async function restore(){
+ const raw=localStorage.getItem(sessionKey);
+ if(!raw)return;
+ const stamp=generation;
+ try{
+  const v=JSON.parse(raw);
+  if(!Number.isSafeInteger(v.until)||v.until<=now()||v.until>now()+900)return;
+  if(v.wallet){
+   const w=(window as any).cardano?.[v.wallet];
+   if(!w||!await w.isEnabled?.())return;
+   const {BrowserWallet}=await import('@meshsdk/core');
+   const api=await BrowserWallet.enable(v.wallet);
+   if(await api.getNetworkId()!==0||await api.getChangeAddress()!==v.address||generation!==stamp||active||localStorage.getItem(sessionKey)!==raw)return;
+   restoring=true;
+   try{signedIn(v.wallet,String(w.name||v.wallet),v.address)}finally{restoring=false}
+  }else{
+   if(!resume(raw,client,now(),(id:string)=>localStorage.getItem('ms:device:'+id)))return;
+   const key=await (await import('./device.mjs')).deviceKey(v.id,true);
+   if(key.address!==v.address||generation!==stamp||active||localStorage.getItem(sessionKey)!==raw||v.until<=now())return;
+   account=key;until=v.until;expire();
+   signedIn('google','Google',key.address);
+  }
+  void refresh();
+ }catch{status('')}
 }
 
 export function place(d:HTMLDialogElement){

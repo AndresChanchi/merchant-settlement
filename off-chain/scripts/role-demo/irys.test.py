@@ -58,6 +58,8 @@ def route(r):
   if address==bank and not state.get('stock'):return r.fulfill(json=[],headers=h)
   if address==bank and state.get('stock')==2 and not state.get('sent'):items=[dict(tx_hash='ab'*32,tx_index=0,value='100300000',asset_list=[])]
   elif address.startswith('addr_test1v') and state.get('sent'):items=[dict(tx_hash=state['txid'],tx_index=i,value=str(n),asset_list=[]) for i,n in enumerate((95000000,5000000))]
+  if state.get('desk') and address.startswith('addr_test1v') and items:
+   items[0]['asset_list']=[dict(policy_id='32'*28,asset_name='4d532d54455354',quantity='9900')]
   data=[dict(address=address,utxo_set=items)]
  elif u.path.endswith('/submittx'):
   assert not state.get('sent') and r.request.post_data_buffer.hex()==state['raw']
@@ -94,4 +96,30 @@ with sync_playwright() as pw:
  assert state.get('sent') and p.evaluate("localStorage.getItem('ms:preprod:login:v1')===null && !window.cardano")
  assert p.evaluate("indexedDB.databases().then(d=>!d.some(x=>x.name==='ms-preprod-device'))")
  print('PASS Irys path + Google + Sapphire 100 tADA from zero (fixtures)')
+ if p.locator('#fund-back').is_visible():p.click('#fund-back')
+ if not p.locator('#finance-account').is_visible():p.click('#account-access')
+ p.click('#finance-account')
+ expect(p.locator('#finance-summary')).to_contain_text('100 tADA')
+ expect(p.locator('#finance-preview')).to_contain_text('6 tADA')
+ p.fill('#finance-amount','1.5')
+ expect(p.locator('#finance-review')).to_be_disabled()
+ p.fill('#finance-amount','7')
+ expect(p.locator('#finance-review')).to_be_enabled()
+ p.click('#finance-swap')
+ expect(p.locator('#finance-review')).to_be_disabled()
+ p.set_viewport_size(dict(width=360,height=740))
+ p.click('#finance-split')
+ assert p.eval_on_selector('#finance','e=>e.scrollWidth<=e.clientWidth')
+ expect(p.locator('#finance-review')).to_be_disabled()
+ print('PASS Preprod desk from Google at zero token balance')
+ state['desk']=True
+ p.click('#finance-pool')
+ expect(p.locator('#finance-preview')).to_contain_text('3000 MS-TEST')
+
+ p.click('#finance-split')
+ p.fill('#finance-tokens','9900')
+ p.fill('#finance-to',bank)
+ expect(p.locator('#finance-preview')).to_contain_text('2970 MS-TEST')
+ expect(p.locator('#finance-preview')).to_contain_text('6930 MS-TEST')
+ print('PASS liquidity and 30% distribution on mobile')
  browser.close()

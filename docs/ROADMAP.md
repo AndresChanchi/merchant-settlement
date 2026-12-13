@@ -75,7 +75,10 @@ bounded delegation for recovery. Do not put a JWT or email on chain.
 
 ## Treasury and production
 
-Add segregated backed credits only after proving issuance, redemption,
+The [treasury experiment](../spec/finance.md) implements isolated fully funded vouchers, an internal constant-product exchange, individual pools and explicit two-way distributions. Preprod confirmation, external routing, lending and automated invoice splits remain open.
+
+
+Add transferable backed credits only after proving issuance, redemption,
 liability conservation and insolvency stops by asset. Introduce a DEX
 adapter after adversarial quote expiry, exact input, minimum output,
 slippage, rounding and recipient tests. Never assume MS-TEST is a stablecoin.

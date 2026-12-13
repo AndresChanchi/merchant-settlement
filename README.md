@@ -267,3 +267,7 @@ The adapter uses an existing dedicated testnet signer supplied via stdin, never
 creates or stores a wallet, and keeps only a local public-reference journal.
 The ledger quota is read across independent executors; the exact consumed state
 must match the requested slot. Only this optional HTTP adapter needs an operator URL. Sapphire grants use a separate funding source and RPC.
+
+## Preprod treasury experiment
+
+Open **DeFi · Preprod** from your account for fully funded credits, a native two-way MS-TEST market, individual liquidity positions and percentage distributions. See the [rules and walkthrough](spec/finance.md). Public network acceptance is pending.

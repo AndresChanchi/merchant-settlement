@@ -314,3 +314,9 @@ record the first grant and both recipient outputs, reload, check the original
 address, request a second grant, verify the quota across executors. Test
 checkout with a separate customer. A grant provides fee liquidity, not
 MS-TEST tokens. The merchant still reviews the customer address before mint.
+
+## Treasury regression
+
+See [finance](../../spec/finance.md). Build Aiken and bundle the blueprint before compiling Mesh. Run the finance, desk and desk-copy Node suites. The finance emulator takes the absolute path to the pinned Lucid entrypoint as its first argument. It exercises the compiled validator with two independent signers. The Irys fixture covers the Google entry point without an extension.
+
+Keep DEMETER_API_KEY on the local development host. The static site can use public Koios. Never prefix provider credentials with VITE_ or put them into published URLs.

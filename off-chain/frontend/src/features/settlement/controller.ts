@@ -564,3 +564,72 @@ export async function requestHundred(user:{address:string},contract:string,pub:s
   return {hash};
  }finally{busy=false;render()}
 }
+
+import {positions,buildFinance,tokenName,paymentKey,quote,splitIncome,units,type Plan,type Position} from '../../../../src/merchant/finance.js';
+
+async function financeAccount(){
+ const user=currentUser();
+ invariant(user,'Sign in');
+ initProvider();await preprod();
+ const k=user.id==='google'?social():undefined;
+ invariant(user.id!=='google'||k,'Session expired');
+ const fresh=k?await readSocial(k):await readWallet([],undefined,user.id);
+ invariant(fresh.address===user.address&&currentUser()===user,'Account changed');
+ return {fresh,k,user};
+}
+export async function financeSnapshot(){
+ const {user,fresh}=await financeAccount();
+ const assets=new Map<string,bigint>();
+ for(const u of fresh.utxos)for(const a of u.output.amount){
+  if(a.unit.length===56+tokenName.length&&a.unit.endsWith(tokenName)){
+   const id=a.unit.slice(0,56);
+   assets.set(id,(assets.get(id)??0n)+BigInt(a.quantity));
+  }
+ }
+ const key='ms:finance:'+user.address;
+ let pending=localStorage.getItem(key);
+ if(pending&&/^[0-9a-f]{64}$/.test(pending)){
+  try{
+   const info=await provider.get('txs/'+pending);
+   if(info?.hash===pending&&typeof info.valid_contract==='boolean'&&localStorage.getItem(key)===pending){
+    localStorage.removeItem(key);localStorage.removeItem('ms:track:'+pending);
+    status(info.valid_contract?t('included')+' · '+pending:'Failed · '+pending);
+    pending=null;window.dispatchEvent(new Event('merchant-funds-updated'));
+   }
+  }catch{ /* Keep uncertain receipts for the next read. */ }
+ }
+ let available=true,rows:Position[]=[];
+ try{rows=await positions(provider)}catch{available=false}
+ invariant(currentUser()===user,'Account changed');
+ return {user,owner:paymentKey(user.address),assets,rows,available,pending,quote,splitIncome,units,paymentKey,
+  ada:fresh.utxos.reduce((n,u)=>n+qty(u,'lovelace'),0n)};
+}
+export async function executeFinance(plan:Plan,summary:string,expected:ReturnType<typeof currentUser>){
+ invariant(expected&&expected===currentUser()&&!busy&&!journal.pending,'Check account or pending transaction');
+ busy=true;
+ try{
+  const {user,fresh,k}=await financeAccount();
+  const key='ms:finance:'+user.address;
+  const active=()=>expected===user&&currentUser()===user&&(!k||social()===k)&&!localStorage.getItem(key);
+  invariant(active(),'Check pending transaction');
+  await verifyWalletNetwork(fresh);
+  const start=Date.now(),now=await chainTime(provider);
+  const signer=k?payer(k,fresh.utxos.filter(u=>!fresh.collateral.includes(u)),fresh.collateral,active):fresh.wallet;
+  const tx=await buildFinance(provider,signer,plan,now);
+  invariant(active(),'Account changed');
+  const info=element('review-purpose');
+  info.textContent=summary;info.hidden=false;
+  try{
+   if(!await reviewTransaction(display({action:summary,txId:tx.txHash,feeLovelace:String(tx.fee),outputs:tx.outputs})))return;
+  }finally{info.hidden=true;info.textContent=''}
+  invariant(await signer.getChangeAddress()===user.address&&active()&&Date.now()-start<120000,'Refresh quote');
+  signer.approve?.(tx.txHash);
+  await tx.sign({partial:false});
+  invariant(active()&&Date.now()-start<150000,'Refresh quote');
+  localStorage.setItem(key,tx.txHash);
+  localStorage.setItem('ms:track:'+tx.txHash,user.address);
+  try{await tx.submit()}catch{throw Error('Check Preprod · '+tx.txHash)}
+  window.dispatchEvent(new Event('merchant-active'));
+  return tx.txHash;
+ }finally{busy=false;render()}
+}

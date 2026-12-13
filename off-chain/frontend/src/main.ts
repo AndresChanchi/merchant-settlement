@@ -80,3 +80,6 @@ async function storeCount(){
 }
 window.addEventListener('hashchange',storeCount);
 void storeCount();
+
+import {bindDesk} from './features/finance/desk';
+bindDesk();

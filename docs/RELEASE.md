@@ -1,5 +1,7 @@
 # Release and verification — 13 December 2026
 
+[Hosted build, browser limitations and release history](IRYS.md)
+
 ## Product
 
 Merchant Settlement is a Cardano Preprod merchant checkout and treasury. A merchant creates a store and invoice, a separate customer approves payment, a permissionless transaction settles the escrow, and the merchant withdraws the treasury lot or divides it with a partner. The wallet balance can be used for backed vouchers, an internal constant-product market, individual liquidity reserves and bilateral secured test loans. Minswap V2 is a read-only quote adapter, not an executed external swap. MS-TEST is a test token issued per merchant, not a stablecoin. No fiat/card rail, production lending or custody service is claimed.
@@ -42,7 +44,7 @@ export VITE_GOOGLE_CLIENT_SECRET='' VITE_ROLE_RUNNER=0
 mise exec -- just frontend
 ```
 
-Open http://localhost:5173. For Demeter export `DEMETER_API_KEY` (not a VITE variable) and `VITE_LOCAL_DEMETER=1` before starting. See [environment template](../off-chain/frontend/.env.example). A keyless public Koios fallback is also available. The UI shows the network and provider; verify before signing. Never put funds intended for mainnet into this application.
+Open http://localhost:5173. For Demeter export `DEMETER_API_KEY` (not a VITE variable) and `VITE_LOCAL_DEMETER=1` before starting. See [environment template](../off-chain/frontend/.env.example). Anonymous Koios restricts CORS. For hosted builds verify the actual origin and read the [network access notes](IRYS.md). The UI shows the network and provider; verify before signing. Never put funds intended for mainnet into this application.
 
 ## Evidence boundary
 

@@ -1,5 +1,7 @@
 # Engineering handoff
 
+[Hosted build, browser limitations and release history](../IRYS.md)
+
 This is the project continuation entry point. Read it with `AGENTS.md`,
 `spec/README.md`, the relevant feature specification, the current source and
 Git history. The repository, not an earlier conversation or this checkpoint,
@@ -323,7 +325,7 @@ MS-TEST tokens. The merchant still reviews the customer address before mint.
 
 See [finance](../../spec/finance.md). Build Aiken and bundle the blueprint before compiling Mesh. Run the finance, desk and desk-copy Node suites. The finance emulator takes the absolute path to the pinned Lucid entrypoint as its first argument. It exercises the compiled validator with two independent signers. The Irys fixture covers the Google entry point without an extension.
 
-Keep DEMETER_API_KEY on the local development host. The static site can use public Koios. Never prefix provider credentials with VITE_ or put them into published URLs.
+Keep DEMETER_API_KEY on the local development host. Hosted Koios access depends on CORS and the selected plan. Never prefix provider credentials with VITE_ or put them into published URLs.
 
 Run the advance Aiken suite and the terms, desk and journey Node tests after rebuilding the blueprint. The finance emulator covers repayment and post-deadline seizure. The browser fixture checks four languages and the unsigned swap practice. Keep the fixed-term loan validator separate from existing deposits. See [finance](../../spec/finance.md) for the threat model and scope.
 

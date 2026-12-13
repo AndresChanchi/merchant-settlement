@@ -10,8 +10,9 @@ See [release and verification](RELEASE.md) for the current implementation eviden
   anonymous membership and reserves one input per credential. Before any rollout,
   design enrollment, sponsor EVM writes, authenticate real Preprod inventory and
   handle failed submissions. A reservation is not proof of payout.
-- Verify an Irys manifest, real Google callback, recovery and provider CORS on
-  the published URL. A local preview does not exercise a shared origin.
+- [Irys ec805da](IRYS.md) passed 58 asset checks and the maintainer completed Google sign-in.
+  Check the new provider path on the published origin, recover the same MS1 address,
+  verify a payout and connect Brave and Eternl. Anonymous public access remains restricted.
 - Test two recipients racing for one output and recovery from a lost response.
   Before public scaling, implement abuse resistance. The membership experiment
   has no issuer-backed enrollment or persistent enforcement in this faucet.

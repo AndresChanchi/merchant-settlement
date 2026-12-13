@@ -23,8 +23,13 @@ bank='addr_test1vqwlka9ge0x6y4xxtdwatk2alz0kpv5tz80ymgk76w7plxcke422n'
 state={}
 def route(r):
  u=urlsplit(r.request.url)
- h={'access-control-allow-origin':'*','access-control-allow-headers':'content-type','access-control-allow-methods':'POST, GET, OPTIONS'}
+ h={'access-control-allow-origin':'*','access-control-allow-headers':'content-type, authorization','access-control-allow-methods':'POST, GET, OPTIONS'}
  if r.request.method=='OPTIONS':return r.fulfill(status=204,headers=h)
+ auth=r.request.headers.get('authorization','')
+ if auth and 'token_for_testing' in auth:assert u.hostname=='preprod.koios.rest'
+ if u.hostname=='preprod.koios.rest' and state.get('need_token'):
+  if auth!='Bearer token_for_testing_123456':return r.abort()
+  state.setdefault('routes',set()).add(u.path.split('/')[-1])
  if r.request.url.startswith(url):
   p=(root/(u.path[len(prefix):] or 'index.html')).resolve()
   if root not in p.parents or not p.is_file():return r.abort()
@@ -53,11 +58,16 @@ def route(r):
   data={'jsonrpc':'2.0','id':1,'result':result}
  elif u.path.endswith('/genesis'):data=[dict(networkid='Testnet',networkmagic='1')]
  elif u.path.endswith('/tip'):data=[dict(block_time=int(time.time()))]
+ elif u.path.endswith('/address_utxos'):
+  assert r.request.post_data_json=={'_addresses':[bank],'_extended':True}
+  if not state.get('stock'):return r.fulfill(status=503,headers=h)
+  state['fallback']=True
+  data=[dict(address=bank,tx_hash='ab'*32,tx_index=0,value='100300000',asset_list=[],datum_hash=None,inline_datum=None,reference_script=None)]
  elif u.path.endswith('/address_info'):
   address=r.request.post_data_json['_addresses'][0]
   items=[]
   if address==bank and not state.get('stock'):return r.fulfill(json=[],headers=h)
-  if address==bank and state.get('stock')==2 and not state.get('sent'):items=[dict(tx_hash='ab'*32,tx_index=0,value='100300000',asset_list=[])]
+  if address==bank and state.get('stock')==2 and not state.get('sent'):return r.fulfill(status=503,headers=h)
   elif address.startswith('addr_test1v') and state.get('sent'):items=[dict(tx_hash=state['txid'],tx_index=i,value=str(n),asset_list=[]) for i,n in enumerate((95000000,5000000))]
   if state.get('desk') and address.startswith('addr_test1v') and items:
    items[0]['asset_list']=[dict(policy_id='32'*28,asset_name='4d532d54455354',quantity='9900')]
@@ -87,7 +97,12 @@ with sync_playwright() as pw:
   p.keyboard.press('Escape')
   expect(p.locator('#finance')).not_to_be_visible()
  print('PASS four languages and unsigned swap demo')
- p.click('#account-access');p.click('.google-entry');p.click('#new-device');p.click('#saved-device')
+ p.click('#account-access');p.click('.google-entry');p.click('#new-device')
+ with p.expect_download() as pending:p.click('#save-ms1')
+ assert pending.value.path().read_text()==p.input_value('#device-code')
+ pending.value.delete()
+ p.click('#copy-ms1')
+ p.click('#saved-device')
  p.click('#pool-support')
  expect(p.locator('#oasis-action')).to_have_text('Review 100.3 tADA contribution')
  expect(p.locator('#oasis-copy')).to_contain_text('without installing a wallet')
@@ -96,9 +111,14 @@ with sync_playwright() as pw:
  btn=p.locator('#oasis-action')
  expect(p.locator('#oasis-stock')).to_contain_text('could not check')
  expect(btn).to_be_enabled()
+ state['need_token']=True
+ p.fill('#koios-personal','token_for_testing_123456')
  state['stock']=1
- btn.click()
+ p.click('#koios-apply')
+ assert not p.input_value('#koios-personal')
  expect(p.locator('#oasis-stock')).to_contain_text('No grants left')
+ expect(p.locator('#oasis-last')).to_contain_text('Check 1')
+ btn.click()
  expect(p.locator('#oasis-last')).to_contain_text('Check 2')
  expect(btn).to_be_enabled()
  assert not state.get('txid')
@@ -107,8 +127,11 @@ with sync_playwright() as pw:
  btn.click()
  p.click('#review-dialog button[value=approve]')
  expect(p.locator('#account-access')).to_contain_text('100 tADA',timeout=20000)
- assert state.get('sent') and p.evaluate("localStorage.getItem('ms:preprod:login:v1')===null && !window.cardano")
+ assert state.get('fallback') and state.get('sent') and p.evaluate("localStorage.getItem('ms:preprod:login:v1')===null && !window.cardano")
  assert p.evaluate("indexedDB.databases().then(d=>!d.some(x=>x.name==='ms-preprod-device'))")
+ assert {'genesis','address_utxos','submittx','address_info'}<=state['routes']
+ assert p.evaluate("!JSON.stringify([localStorage,sessionStorage]).includes('token_for_testing')")
+ print('PASS MS1 export and Koios session token isolation')
  print('PASS Irys path + Google + Sapphire 100 tADA from zero (fixtures)')
  if p.locator('#fund-back').is_visible():p.click('#fund-back')
  if not p.locator('#finance-account').is_visible():p.click('#account-access')

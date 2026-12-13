@@ -9,10 +9,9 @@ settlement infrastructure.
 
 ## Hackathon submission provenance
 
-The deadline snapshot is
-[a0c7cec](https://github.com/AndresChanchi/merchant-settlement/commit/a0c7cec1cfec86b276f5835b082666ad8496cd08),
-recorded locally on December 13, 2026, at 12:55:33 COT,
-before the 13:00 deadline.
+[Browse the full deadline snapshot at a0c7cec](https://github.com/AndresChanchi/merchant-settlement/tree/a0c7cec1cfec86b276f5835b082666ad8496cd08).
+The commit was recorded locally on December 13, 2026, at 12:55:33 COT,
+before the 13:00 deadline. This timestamp does not prove when the commit reached GitHub.
 
 Submission was delayed while experimenting with decentralized
 frontend distribution on Irys Devnet. Although a live URL was
@@ -30,30 +29,22 @@ out the exact snapshot and following the
 
 ## Try it on Cardano Preprod
 
-**Decentralized finance, accessible to Web2 users.**
+[Open the Irys Devnet test build](https://z2u6z42fvqz3p3odb7yon5glhuowpszttlhucirtuhffj4jxb4ma.devnet-1.datasprite-cdn.com/EujGbD3JLAthUZshMTRPWzxjEYTNH16ytsVpq9PcKWQF/)
 
-[Open Merchant Settlement on Irys Devnet](https://gateway.irys.xyz/H1N9KFGmWSeFFmHPkYKxW19MgH3AfgStLHw2dTyQdo9Z/)
+Create an invoice, share its link and split the proceeds when you withdraw.
+Explore backed vouchers, swaps and secured advances in the treasury.
+Use disposable Cardano Preprod accounts and test assets only.
 
-A static, content-addressed application with client-side transaction
-construction, Google-compatible non-custodial signing, programmable
-merchant accounts and independently verifiable Cardano settlement.
+**Hosted build ec805da** · The [gateway report](evidence/verification/irys-ec805da.json)
+covers all 58 assets. The maintainer completed Google sign-in. The hosted grant check failed
+when Chromium blocked an anonymous Koios read under CORS. Full hosted acceptance remains open.
+The new recovery export and personal token controls require a fresh deployment.
 
-- **Execution:** Cardano Preprod and Aiken.
-- **Frontend:** immutable Irys publication.
-- **Identity:** Google OpenID Connect.
-- **Onboarding:** Oasis Sapphire Testnet.
-- **Backend:** no proprietary financial backend.
+[Read the engineering journey](docs/IRYS.md) from Lit and Oasis Sapphire
+to the Irys incident and remaining zero-knowledge work.
+[Original deadline publication](evidence/verification/irys-publication.json)
 
-**Publication status:** all 31 files accepted by Irys.
-The public gateway currently returns HTTP 404 for one signing
-dependency. The landing page is accessible, but full hosted
-operation and live Google authentication remain unverified.
-Use the reproducible local frontend for complete demonstrations.
-
-[Publication evidence and immutable data-item IDs](evidence/verification/irys-publication.json)
-
-
-Use only disposable accounts and test assets. Start with the [release runbook](docs/PREPROD.md).
+Start with the [release runbook](docs/PREPROD.md).
 Google unlocks a browser signer. Eternl remains an independent option.
 Select a demo buyer for automatic payment of the approved invoice, or share
 the invoice with a real customer. Settlement credits the merchant treasury.

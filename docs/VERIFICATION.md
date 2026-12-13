@@ -1,10 +1,18 @@
 # Public verification
 
+[Hosted build, browser limitations and release history](IRYS.md)
+
 All ledger records below are **Cardano Preprod**, not Mainnet or the private Yaci devnet.
 
 ## Continuous checks
 
 [GitHub Actions](https://github.com/AndresChanchi/merchant-settlement/actions/workflows/ci.yml) publishes the actual status per commit. The ledger job must execute Yaci; the browser job uses fixtures. The public Preprod job is read-only and verifies the six reference receipts, their script identities, links, token allocation and fees, plus the recorded Sapphire donation, payout and subsequent mint. Additional script and sample wallet history observations are uploaded as an artifact; empty or unavailable outputs do not prove or disprove historical deployment.
+
+[Run 49153040517](https://github.com/AndresChanchi/merchant-settlement/actions/runs/49153040517)
+passed all three jobs for `d6a4fca`. The ledger log records 7,202 and 902 Aiken
+checks. Before Yaci starts, Vitest skips four integration cases. The mandatory
+run against Yaci passed all 50 tests in 12 suites, including those four.
+This result predates the personal Koios controls and MS1 export.
 
 ## Maintainer-supplied local evidence
 

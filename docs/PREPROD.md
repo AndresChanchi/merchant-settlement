@@ -1,5 +1,7 @@
 # Preprod operations
 
+[Hosted build, browser limitations and release history](IRYS.md)
+
 ## Verified deployment
 
 | Item | Public value |
@@ -74,7 +76,7 @@ Use a clean clone and the direct build below after independently verifying the p
 | VITE_SAPPHIRE_CONTRACT, VITE_SAPPHIRE_PUBKEY | Public values above. The helper reads the verified pair from the Git directory under sapphire-preprod-v1/public.json. |
 | VITE_COMMUNITY_POOL | Public V2 seed. The app has a default. SPONSOR_POOL overrides the helper setting. |
 | VITE_SPONSOR_URL | Leave empty for Sapphire. Only the optional HTTP pool adapter uses it. |
-| VITE_PUBLIC_PREPROD_ENDPOINT | Optional public HTTPS provider with CORS. Keyless Koios is available. |
+| VITE_PUBLIC_PREPROD_ENDPOINT | Optional public HTTPS provider with CORS. Anonymous Koios restricts browser origins. Keep personal tokens out of builds. |
 | DEMETER_API_KEY | Optional local proxy only. Never publish. |
 | SAPPHIRE_ACCOUNT, SAPPHIRE_ADDRESS | Foundry alias and optional address check for deployment. Unneeded for claiming. |
 | IRYS_ACCOUNT, IRYS_ADDRESS, IRYS_BUILD_DIR | Local [publisher](../tools/irys-publisher/README.md) settings. |

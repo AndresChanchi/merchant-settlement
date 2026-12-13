@@ -1,3 +1,4 @@
+import {setToken,currentToken} from './grant-read.mjs';
 import {poolV2,canRefill} from './refill.mjs';
 import {tickets,room} from './capacity.mjs';
 import {observe} from './tracking.mjs';
@@ -164,18 +165,54 @@ export function bindFunding(){
  const hundred=el('oasis-action') as HTMLButtonElement;
  const stock=el('oasis-stock');
  const last=el('oasis-last');
+ const settings=document.createElement('details');
+ const label=document.createElement('summary'),help=document.createElement('p');
+ const entry=document.createElement('input'),apply=document.createElement('button'),forget=document.createElement('button');
+ const planLink=document.createElement('a'),feedback=document.createElement('small');
+ const lang=(...s:string[])=>s[({es:1,pt:2,ru:3} as Record<string,number>)[document.documentElement.lang]??0];
+ entry.type='password';entry.autocomplete='off';entry.spellcheck=false;entry.id='koios-personal';entry.placeholder='Koios API token';
+ entry.setAttribute('aria-label','Koios API token');
+ apply.type=forget.type='button';apply.id='koios-apply';forget.id='koios-forget';
+ planLink.href='https://koios.rest/Profile.html?plan=1';planLink.rel='noopener noreferrer';planLink.target='_blank';
+ feedback.role='status';settings.id='koios-access';
+ settings.append(label,help,planLink,entry,apply,forget,feedback);hundred.after(settings);
+ function describeAccess(){
+  settings.hidden=(el('provider-mode') as HTMLSelectElement).value!=='koios'||(import.meta.env.VITE_LOCAL_KOIOS==='1'&&['localhost','127.0.0.1','[::1]'].includes(location.hostname));
+  label.textContent=lang('Network access · Koios','Acceso a la red · Koios','Acesso à rede · Koios','Доступ к сети · Koios')+(currentToken()?' ✓':'');
+  help.textContent=lang('Anonymous requests may be blocked. Use a personal Koios token for this tab only. Never paste an MS1 code or wallet key.','La red puede bloquear consultas anónimas. Usa tu token personal de Koios solo en esta pestaña. Nunca pegues tu MS1 ni claves de billetera.','Consultas anônimas podem ser bloqueadas. Use seu token pessoal Koios só nesta aba. Nunca cole o MS1 nem chaves da carteira.','Анонимные запросы могут блокироваться. Используйте личный токен Koios только в этой вкладке. Не вводите MS1 или ключи кошелька.');
+  link.textContent=lang('Free Koios plan','Plan gratuito de Koios','Plano gratuito Koios','Бесплатный тариф Koios');
+  apply.textContent=lang('Use token','Usar token','Usar token','Использовать токен');
+  forget.textContent=lang('Remove token','Quitar token','Remover token','Удалить токен');
+  apply.disabled=forget.disabled=working||reading;forget.hidden=!currentToken();
+ }
+ function changeToken(value:string){
+  entry.value='';feedback.textContent='';
+  try{setToken(value)}catch{feedback.textContent=lang('Invalid token','Token inválido','Token inválido','Неверный токен');return}
+  resetStock();render();void checkStock();
+ }
+ apply.onclick=()=>{if(entry.value.trim())changeToken(entry.value.trim())};
+ forget.onclick=()=>changeToken('');
+ panel.addEventListener('close',()=>{entry.value=''});
+ window.addEventListener('merchant-logout',()=>{entry.value='';setToken('');resetStock()});
  let checked='',checks=0;
+ let stockError="";
  let inventory:number|null=null, epoch=0, reading=false;
  function resetStock(){epoch++;reading=false;inventory=null;checked='';checks=0}
  async function checkStock(){
   if(!configured||!panel.open||document.hidden||reading||working||el('oasis').hidden)return;
   const token=++epoch;
-  reading=true;render();
+  stockError="";reading=true;render();
   try{
    const {readHundred}=await import('../settlement/controller');
    const {inputs}=await readHundred(pub);
    if(token===epoch)inventory=inputs.length;
-  }catch{if(token===epoch)inventory=null}
+   }catch(e){
+   if(token===epoch){
+    inventory=null;
+    if(!currentToken())settings.open=true;
+    stockError=e instanceof Error&&/^Koios · (genesis|address_info|address_utxos) · (HTTP [0-9]{3}|network|timeout|invalid|JSON)$/.test(e.message)?e.message:'Preprod';
+   }
+  }
   finally{if(token===epoch){reading=false;checked=new Date().toLocaleTimeString();checks++;render()}}
  }
  panel.addEventListener('close',resetStock);
@@ -209,6 +246,7 @@ export function bindFunding(){
  };
  function render(){
   el('oasis').hidden=!configured||!supporting&&currentUser()?.id!=='google';
+  describeAccess();
   hundred.disabled=working||(!supporting&&reading);
   el('oasis-title').textContent=supporting
    ? text('Financia los primeros pasos de alguien','Give someone a head start')
@@ -217,7 +255,7 @@ export function bindFunding(){
    : inventory===null?(working?text('Operación en curso','Action in progress'):text('No pudimos consultar las ayudas.','We could not check grants.'))
    : inventory===0?text('No quedan ayudas. Esta vista se actualiza sola.','No grants left. This view updates automatically.')
    : text('Ayudas de 100 tADA disponibles · ','Available 100 tADA grants · ')+inventory;
-  last.textContent=checked&&!reading?text('Consulta ','Check ')+checks+' · '+checked:'';
+  last.textContent=checked&&!reading?text('Consulta ','Check ')+checks+' · '+checked+(stockError?' · '+stockError:''):'';
   hundred.textContent=supporting?text('Revisar aporte de 100,3 tADA','Review 100.3 tADA contribution')
    : reading?text('Consultando…','Checking…'):!inventory?text('Volver a buscar 100 tADA','Check again for 100 tADA'):text('Recibir 100 tADA','Receive 100 tADA');
   el('oasis-copy').textContent=supporting

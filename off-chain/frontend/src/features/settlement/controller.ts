@@ -24,16 +24,23 @@ import { type Account, type Asset, type Intent, type Lot, assetUnit, invariant }
 import { type SettingsRef } from '../../../../src/contract.js';
 import { chainTime, type SettingsDeployment } from '../../../../src/settings.js';
 
+import {readGrants,currentToken} from '../access/grant-read.mjs';
 import {PreprodKoios} from '../../../../src/merchant/preprod.js';
 let provider:BlockfrostProvider|PreprodKoios;
-let providerIdentity='';
+let providerIdentity='',lastToken='';
+window.addEventListener('merchant-logout',()=>{lastToken='';providerIdentity='';});
 let session:WalletSession|undefined;
 function initProvider(){
   const mode=(element('provider-mode') as HTMLSelectElement).value;
   const key=field('provider-key');
   const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
   if(mode==='koios'){
-    if(providerIdentity!=='koios'){provider=new PreprodKoios(local&&import.meta.env.VITE_LOCAL_KOIOS==='1'?location.origin:undefined);providerIdentity='koios';}
+    const proxy=local&&import.meta.env.VITE_LOCAL_KOIOS==='1';
+    const token=proxy?'':currentToken();
+    if(providerIdentity!=='koios'||lastToken!==token){
+      provider=new PreprodKoios(proxy?location.origin:undefined,token);
+      lastToken=token;providerIdentity='koios';
+    }
     return;
   }
   let endpoint:string;
@@ -562,6 +569,11 @@ export async function readHundred(pub:string){
  const ledger=provider;
  const api=await import('../access/sapphire.mjs');
  const address=await api.sourceAddress(pub);
+ if(ledger instanceof PreprodKoios&&!(import.meta.env.VITE_LOCAL_KOIOS==='1'&&['localhost','127.0.0.1','[::1]'].includes(location.hostname))){
+  const inputs=await readGrants(address);
+  invariant(provider===ledger,'Provider changed');
+  return {ledger,api,inputs};
+ }
  const genesis=await ledger.get('genesis');
  invariant(Number(genesis?.network_magic)===1,'Expected Preprod');
  const outputs=await ledger.fetchAddressUTxOs(address);

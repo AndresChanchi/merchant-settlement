@@ -13,6 +13,55 @@ export default defineConfig(({mode}) => {
     root, base: './', envDir: root, plugins: [relay(key),nodePolyfills({globals:{Buffer:true,global:true,process:true}})],
     server: {host:'127.0.0.1', port:5173, strictPort:true, fs:{allow:[offchain],deny:['.env','.env.*','**/.role-demo*','**/*.{crt,pem}','**/.git/**']},proxy},
     preview: {host:'127.0.0.1', port:5173, strictPort:true,proxy},
-    build: {target:'es2022'},
+    build: {
+      target: 'es2022',
+      rollupOptions: {
+        output: {
+          onlyExplicitManualChunks: true,
+          manualChunks(id) {
+            if (id.startsWith('\u0000')) return;
+            const parts = id.split('/node_modules/');
+            if (parts.length < 2) return;
+            const match = parts.at(-1)?.match(
+              /^(@[^/]+\/[^/]+|[^/]+)/
+            );
+            const pkg = match?.[1];
+            if (!pkg) return;
+
+            if (/^@(meshsdk|cardano-sdk|emurgo|dcspark|scalus)\//.test(pkg)) {
+              return 'vendor-' + pkg.replace(/[^a-zA-Z0-9_-]/g, '-');
+            }
+          }
+        },
+        plugins: [{
+          name: 'irys-chunk-budget',
+          generateBundle(_, bundle) {
+            for (const file of Object.values(bundle)) {
+              if (file.type !== 'chunk') continue;
+
+              const bytes = Buffer.byteLength(file.code);
+
+              if (bytes > 3000000) {
+                console.error(
+                  Object.entries(file.modules)
+                    .sort((a, b) =>
+                      b[1].renderedLength - a[1].renderedLength
+                    )
+                    .slice(0, 10)
+                    .map(([id, m]) => ({
+                      id,
+                      bytes: m.renderedLength
+                    }))
+                );
+
+                this.error(
+                  `${file.fileName}: ${bytes} bytes exceeds Irys release budget`
+                );
+              }
+            }
+          }
+        }]
+      }
+    },
   };
 });

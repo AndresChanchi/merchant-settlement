@@ -6,6 +6,23 @@ Git history. The repository, not an earlier conversation or this checkpoint,
 is authoritative. This page records the last observed checkpoint; verify HEAD
 and working-tree status before changing anything.
 
+## 2026-12-12 · Registry and sponsorship evidence
+
+Baseline 91ec03a added the independent grant executor. See the
+[registry runbook](../../off-chain/scripts/registry/README.md) and
+[pool runbook](../../off-chain/scripts/sponsor/README.md). Keep build,
+emulator, Yaci and actual Preprod results separate. Record observed script
+addresses, policies and transaction hashes only after checking inclusion.
+Prior merchant receipts do not demonstrate these deployments.
+
+The public checkout has two user journeys, selling and paying. Relayers are
+infrastructure. A funded participant can run one or execute manually.
+A receipt from a relay now triggers a provider lookup for both unspent
+outputs, 7 and 5 tADA at the current address. A spent or unindexed output
+prevents this availability message. Check the transaction before retrying.
+The two-grant cap applies to a payment credential, not a unique human.
+The UI does not establish the provenance of a grant from its amount alone.
+
 ## 2026-12-12 · Autonomous sponsorship candidate
 
 Read `spec/community.md` and `off-chain/scripts/sponsor/README.md`. The new

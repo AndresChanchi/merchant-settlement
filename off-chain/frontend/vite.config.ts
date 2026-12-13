@@ -8,15 +8,9 @@ export default defineConfig(({mode}) => {
   const key = (process.env.DEMETER_API_KEY ?? loadEnv(mode, root, '').DEMETER_API_KEY ?? '').trim();
   const proxy:Record<string,ProxyOptions> = {
     ...(process.env.VITE_ROLE_RUNNER==='1'?{'/api/role-demo': {target:'http://127.0.0.1:5174',changeOrigin:true,rewrite:(path:string)=>path.replace(/^\/api\/role-demo/,'')}}:{}),
-    '/api/blockfrost': {
-      target: 'https://cardano-preprod.blockfrost-m1.dmtr.host',
-      changeOrigin: true,
-      rewrite: (path: string) => path.replace(/^\/api\/blockfrost/, ''),
-      headers: { project_id: key },
-    },
   };
   return {
-    root, base: './', envDir: root, plugins: [relay(),nodePolyfills({globals:{Buffer:true,global:true,process:true}})],
+    root, base: './', envDir: root, plugins: [relay(key),nodePolyfills({globals:{Buffer:true,global:true,process:true}})],
     server: {host:'127.0.0.1', port:5173, strictPort:true, fs:{allow:[offchain],deny:['.env','.env.*','**/.role-demo*','**/*.{crt,pem}','**/.git/**']},proxy},
     preview: {host:'127.0.0.1', port:5173, strictPort:true,proxy},
     build: {target:'es2022'},

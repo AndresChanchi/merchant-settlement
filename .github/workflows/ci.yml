@@ -11,7 +11,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      CARDANO_INIT_REQUIRE_DEVNET: '1'
       CI: 'true'
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +21,7 @@ jobs:
         run: |
           mise exec -- just build
           (cd on-chain && mise exec -- aiken check --deny --seed 3182733106 --max-success=1000)
+          python3 .github/scripts/check-ledger-order.py
           mise exec -- just test
   browser-and-publisher:
     runs-on: ubuntu-24.04

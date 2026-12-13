@@ -30,8 +30,7 @@ const max=Number(process.env.SPONSOR_MAX_GRANTS??'10'),rate=Number(process.env.S
 const origin=process.env.SPONSOR_ORIGIN??'http://localhost:5173';const parsed=new URL(origin);
 check(parsed.origin===origin&&(parsed.protocol==='https:'||['http://localhost:5173','http://127.0.0.1:5173'].includes(origin)),'Exact HTTPS or local frontend origin required');
 const journal=join(dir,'journal.json');
-if(!existsSync(journal))atomic(journal,empty(pool,executor));
-const initial=readPrivate(journal);
+
 function recipient(address){check(typeof address==='string'&&/^addr_test1[a-z0-9]{50,115}$/.test(address),'Invalid recipient');
  const alphabet='qpzry9x8gf2tvdw0s3jn54khce6mua7l';const a=alphabet.indexOf(address[10]),b=alphabet.indexOf(address[11]);
  check(a>=0&&b>=0,'Invalid recipient');const header=(a<<3)|(b>>2);check((header&15)===0&&[0,2,4,6].includes(header>>4),'Preprod address required');
@@ -39,6 +38,17 @@ function recipient(address){check(typeof address==='string'&&/^addr_test1[a-z0-9
 const qty=(u,unit)=>BigInt(u.output.amount.find(a=>a.unit===unit)?.quantity??'0');
 async function preprod(){check(Number((await provider.get('genesis'))?.network_magic)===1,'Preprod provider required');}
 await preprod();const identity=poolIdentity(pool);
+if(process.env.SPONSOR_PREFLIGHT==='1'){
+ const live=await poolState(provider,pool);
+ const available=await wallet.getUtxos();
+ const collateral=available.find(u=>u.output.amount.length===1&&qty(u,'lovelace')===5000000n);
+ check(collateral,'Executor needs a separate 5 tADA output at '+executor);
+ check(available.some(u=>u!==collateral&&qty(u,'lovelace')>=2000000n),'Fund a separate operating output at '+executor);
+ check(live.ada>=23000000n,'No grants available');
+ console.log('PASS Preprod · collateral and pool · '+String((live.ada-10000000n)/13000000n)+' grants');
+}
+if(!existsSync(journal))atomic(journal,empty(pool,executor));
+const initial=readPrivate(journal);
 const service=createService({pool,executor,initial,save:s=>atomic(journal,s),recipient,max,rate,
  readCount:async key=>(await poolState(provider,pool)).entries.filter(k=>k===key).length,
  build:async (target,slot)=>{

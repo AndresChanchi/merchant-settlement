@@ -14,3 +14,19 @@ class Stock(unittest.TestCase):
         for rows in (None,[self.row,self.row],[dict(self.row,address='other')]):
             with self.assertRaises(SystemExit):
                 inventory(rows)
+
+class ReadOnlyFallback(unittest.TestCase):
+    def test_dns(self):
+        from unittest.mock import patch
+        from subprocess import CompletedProcess
+        from status import koios
+        with patch('status.shutil.which',return_value='curl.exe'), patch('status.sp.run') as run:
+            run.side_effect=[CompletedProcess([],6),CompletedProcess([],0,b'[]')]
+            self.assertEqual(koios('{}'),[])
+            self.assertEqual(run.call_args.args[0][0],'curl.exe')
+            self.assertEqual(run.call_args.kwargs['input'],b'{}')
+            run.reset_mock()
+            run.side_effect=[CompletedProcess([],60)]
+            with self.assertRaisesRegex(SystemExit,'unknown'):
+                koios('{}')
+            self.assertEqual(run.call_count,1)

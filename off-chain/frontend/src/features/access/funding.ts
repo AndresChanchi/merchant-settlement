@@ -163,9 +163,10 @@ export function bindFunding(){
  };
  const hundred=el('oasis-action') as HTMLButtonElement;
  const stock=el('oasis-stock');
- const retry=el('oasis-refresh') as HTMLButtonElement;
+ const last=el('oasis-last');
+ let checked='',checks=0;
  let inventory:number|null=null, epoch=0, reading=false;
- function resetStock(){epoch++;reading=false;inventory=null}
+ function resetStock(){epoch++;reading=false;inventory=null;checked='';checks=0}
  async function checkStock(){
   if(!configured||!panel.open||document.hidden||reading||working||el('oasis').hidden)return;
   const token=++epoch;
@@ -175,9 +176,8 @@ export function bindFunding(){
    const {inputs}=await readHundred(pub);
    if(token===epoch)inventory=inputs.length;
   }catch{if(token===epoch)inventory=null}
-  finally{if(token===epoch){reading=false;render()}}
+  finally{if(token===epoch){reading=false;checked=new Date().toLocaleTimeString();checks++;render()}}
  }
- retry.onclick=()=>void checkStock();
  panel.addEventListener('close',resetStock);
  document.addEventListener('visibilitychange',()=>void checkStock());
  el('provider-mode').addEventListener('change',()=>{resetStock();void checkStock()});
@@ -185,7 +185,12 @@ export function bindFunding(){
  window.setInterval(()=>void checkStock(),20000);
  hundred.onclick=async()=>{
   const user=currentUser(),give=supporting;
-  if(!configured||!user||working||(!give&&!inventory))return;
+  if(!configured||!user||working||(!give&&reading))return;
+  if(!give&&!inventory){
+   const attempt=epoch+1;
+   await checkStock();
+   if(attempt!==epoch||!panel.open||supporting||!inventory||user!==currentUser()||working)return;
+  }
   resetStock();
   working=true;render();write(text('Verificando la red…','Checking network…'));
   try{
@@ -204,16 +209,20 @@ export function bindFunding(){
  };
  function render(){
   el('oasis').hidden=!configured||!supporting&&currentUser()?.id!=='google';
-  hundred.disabled=working||(!supporting&&(reading||!inventory));
-  retry.disabled=working||reading;
-  retry.textContent=text('Consultar disponibilidad','Check availability');
-  stock.textContent=inventory===null
-   ? working?text('Operación en curso','Action in progress'):reading?text('Consultando ayudas de 100 tADA…','Checking 100 tADA grants…'):text('No se pudo verificar la disponibilidad. Si acabas de aportar, espera la confirmación.','Availability unknown. If you just contributed, wait for confirmation.')
-   : inventory===0?text('Sin ayudas de 100 tADA disponibles. Se actualizará automáticamente.','No 100 tADA grants available. This updates automatically.')
+  hundred.disabled=working||(!supporting&&reading);
+  el('oasis-title').textContent=supporting
+   ? text('Financia los primeros pasos de alguien','Give someone a head start')
+   : text('Empieza con 100 tADA','Start with 100 tADA');
+  stock.textContent=reading?text('Consultando ayudas…','Checking grants…')
+   : inventory===null?(working?text('Operación en curso','Action in progress'):text('No pudimos consultar las ayudas.','We could not check grants.'))
+   : inventory===0?text('No quedan ayudas. Esta vista se actualiza sola.','No grants left. This view updates automatically.')
    : text('Ayudas de 100 tADA disponibles · ','Available 100 tADA grants · ')+inventory;
-  hundred.textContent=supporting?text('Revisar aporte de 100,3 tADA','Review 100.3 tADA contribution'):text('Recibir 100 tADA','Receive 100 tADA');
-  el('oasis-copy').textContent=supporting?text('Faucet público separado. Cualquiera puede cobrar cada aporte, incluso varias veces con distintos aportes. Solo Preprod.','Separate public faucet. Anyone can claim each deposit, including multiple deposits. Preprod only.'):text('Este fondo es independiente del V2. Cada aporte de 100,3 tADA cubre 95 para usar, 5 de garantía y 0,3 de comisión. Puedes recibirlo aunque tu saldo sea cero.','Separate from V2. Each 100.3 tADA contribution covers 95 to use, 5 for collateral and the 0.3 fee. You can start with a zero balance.');
-
+  last.textContent=checked&&!reading?text('Consulta ','Check ')+checks+' · '+checked:'';
+  hundred.textContent=supporting?text('Revisar aporte de 100,3 tADA','Review 100.3 tADA contribution')
+   : reading?text('Consultando…','Checking…'):!inventory?text('Volver a buscar 100 tADA','Check again for 100 tADA'):text('Recibir 100 tADA','Receive 100 tADA');
+  el('oasis-copy').textContent=supporting
+   ? text('Ayuda a alguien a probar la app con Google sin instalar una billetera. Tu aporte cubre 100 tADA y 0,3 de comisión. El envío tiene su propia comisión. Cualquiera puede reclamar varias ayudas.','Help someone try the app with Google without installing a wallet. You cover 100 tADA plus a 0.3 fee. Sending costs extra. Anyone can claim multiple grants.')
+   : text('Solo necesitas Google. Recibes 95 tADA de prueba para usar y 5 de garantía. Este fondo es independiente del V2.','Just sign in with Google. Get 95 tADA to use and 5 for collateral. This fund is separate from V2.');
   el('invite-title').textContent=supporting?text('Invitar a alguien sin saldo','Invite someone with no funds'):text('Tengo una invitación privada','I have a private invitation');
   el('invite-help').textContent=supporting?text('Guarda el código antes de firmar. Envías 7 tADA de tu saldo. Quien tenga el código puede gastarlos. Compártelo solo después de la confirmación.','Save the code before signing. You send 7 tADA of your own funds. Anyone with the code can spend them. Share privately after confirmation.'):text('La invitación cubre la comisión y deja 5 tADA de garantía. Después solicita la ayuda con tu cuenta. Nunca pegues tu código de recuperación.','Your invitation covers the fee and sets aside 5 tADA as collateral. Then request a grant. Never enter your recovery code.');
   generate.hidden=!supporting;generate.disabled=working;code.readOnly=supporting;code.type=supporting?'text':'password';

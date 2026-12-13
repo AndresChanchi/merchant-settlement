@@ -12,7 +12,7 @@ export const es : Record<TranslationKey, string> = {
   billLink: "Enlace de cobro del comercio",
   inspect: "Verificar factura",
   judges: "Herramientas para jurados",
-  support: "Apoyar el fondo de pruebas",
+  support: "Ayudar a alguien a empezar",
   poolTitle: "Fondo comunitario",
   ask: "Copiar solicitud de ayuda",
   execute: "Procesar solicitud",

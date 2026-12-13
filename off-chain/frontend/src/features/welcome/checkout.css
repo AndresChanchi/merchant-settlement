@@ -109,3 +109,11 @@ body[data-audience=buyer] #view-checkout :is(#issue,#cancel,#share-payment,#sett
 #invite summary{cursor:pointer;font-weight:650;color:var(--lilac)}
 #invite-code{width:100%;margin:.6rem 0}
 #direct-wallet button:first-child{border-color:var(--lilac)}
+
+#oasis{display:grid;gap:.65rem;padding:1rem;margin:1rem 0;background:color-mix(in srgb,var(--lilac) 6%,var(--surface));border:1px solid var(--line);border-radius:18px}
+#oasis strong{font-size:1.22rem;line-height:1.2}
+#oasis p{margin:0;line-height:1.45}
+#oasis-stock{color:var(--lilac);font-weight:600}
+#oasis small{color:var(--muted);font-variant-numeric:tabular-nums}
+#oasis-last:empty{display:none}
+#oasis button{white-space:normal;height:auto;min-height:46px}

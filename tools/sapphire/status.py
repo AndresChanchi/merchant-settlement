@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import subprocess as sp
 import tempfile
+import shutil
 from deploy import here, rpc, verify, check
 
 TX = '0xeb58fb822c31a9827d49a4018382571c409f258a4f097b4b2bd998e028b438e4'
@@ -25,6 +26,20 @@ def inventory(rows):
             count += 1
     return count
 
+def koios(data):
+    # Only retry a read after a DNS failure. Windows resolves its own HTTPS host.
+    args=['-q','-fsS','--max-time','35','-H','Content-Type: application/json',
+          '--data-binary','@-','https://preprod.koios.rest/api/v1/address_utxos']
+    result=sp.run(['curl',*args],input=data.encode(),capture_output=True)
+    if result.returncode==6 and shutil.which('curl.exe'):
+        print('Koios DNS failed in Linux. Trying Windows curl over HTTPS.')
+        result=sp.run(['curl.exe',*args],input=data.encode(),capture_output=True)
+    check(result.returncode==0,'Koios unavailable (curl %d). Inventory unknown. Check DNS or retry later.' % result.returncode)
+    try:
+        return json.loads(result.stdout)
+    except ValueError:
+        raise SystemExit('Invalid Koios response. Inventory unknown.')
+
 def main():
     check(rpc('eth_chainId')=='0x5aff','Wrong network')
     tx=rpc('eth_getTransactionReceipt',TX)
@@ -37,9 +52,7 @@ def main():
         check(json.loads((Path(tmp)/'public.json').read_text())==dict(contract=CONTRACT,pub=PUBLIC),'Key mismatch')
     print('PASS Sapphire runtime, key and witness ·', CONTRACT, flush=True)
     data=json.dumps({'_addresses':[BANK],'_extended':True})
-    raw=sp.check_output(['curl','-fsS','--max-time','35','-H','Content-Type: application/json',
-        '-d',data,'https://preprod.koios.rest/api/v1/address_utxos'])
-    rows=json.loads(raw)
+    rows=koios(data)
     n=inventory(rows)
     print('Preprod ·',BANK)
     print('Indexed outputs:',len(rows),'· eligible 100 tADA grants:',n)

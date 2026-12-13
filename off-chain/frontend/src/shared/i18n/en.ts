@@ -11,7 +11,7 @@ export const en = {
   billLink: "Payment link from the store",
   inspect: "Check invoice",
   judges: "Judge tools",
-  support: "Support the test fund",
+  support: "Help someone get started",
   poolTitle: "Community fund",
   ask: "Copy grant request",
   execute: "Process request",

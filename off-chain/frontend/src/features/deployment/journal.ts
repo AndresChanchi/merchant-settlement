@@ -2,7 +2,7 @@ import type { Account, Asset, Intent, Lot } from '../../../../src/merchant/abi.j
 import type { SettingsRef } from '../../../../src/contract.js';
 import type { SettingsDeployment } from '../../../../src/settings.js';
 export type Entry = {action:string;txId:string;feeLovelace:string;unsignedBytes:number};
-export type Manifest = {network:'preprod';settings?:SettingsRef;settingsDeployment?:SettingsDeployment;merchantKey?:string;customerAddress?:string;asset?:Asset;account?:Account;intent?:Intent;phase?:'open'|'funded'|'settled'|'refunded'|'cancelled';lot?:Lot;lotTx?:string;lotAmount?:bigint;history:Entry[]};
+export type Manifest = {network:'preprod';settings?:SettingsRef;settingsDeployment?:SettingsDeployment;merchantKey?:string;customerAddress?:string;avatar?:number;started?:number;asset?:Asset;account?:Account;intent?:Intent;phase?:'open'|'funded'|'settled'|'refunded'|'cancelled';lot?:Lot;lotTx?:string;lotAmount?:bigint;history:Entry[]};
 export type Journal = {confirmed:Manifest;pending?:{next:Manifest;txId:string}};
 export const storeKey='merchant-settlement:preprod:v1';
 export const encode=(v:unknown)=>JSON.stringify(v,(_,x)=>typeof x==='bigint'?{$int:x.toString()}:x);

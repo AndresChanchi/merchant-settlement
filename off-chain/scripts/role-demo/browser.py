@@ -61,11 +61,14 @@ with sync_playwright() as p:
    elif 'alt=media' in u.query:data=records[0]
    elif 'drive/v3/files' in u.path:data={'files':[{'id':'one'}] if records else []}
    elif u.hostname=='preprod.koios.rest' and r.request.method=='OPTIONS':return r.fulfill(status=204,headers=headers)
+   elif u.path.endswith('/tip'):data=[dict(block_time=int(time.time()))]
    elif u.path.endswith('/genesis'):data=[dict(networkid='Testnet',networkmagic='1')]
    elif u.path.endswith('/address_info'):
     outputs=[dict(tx_hash='c'*64,tx_index=i,value=str(n*1000000),asset_list=[]) for i,n in enumerate((7,5))] if sponsor_calls else []
     if r.request.post_data_json['_addresses'][0]=='addr_test1wpvj9znxu9s6nhzlg6qm8erwy267teejhq647nr0ye8sldgjvzzxj':
      outputs=[dict(tx_hash='d'*64,tx_index=0,value='23000000',asset_list=[dict(policy_id='59228a66e161a9dc5f4681b3e46e22b5e5e732b8355f4c6f264f0fb5',asset_name='706f6f6c',quantity='1')],inline_datum={'bytes':'80'})]
+    if r.request.post_data_json['_addresses'][0]=='addr_test1wpu6y7e6fq78pdxczmu7687tu7nlkklpcr4yh49pdcrt4ks5tt75w':
+     outputs=[dict(tx_hash='f'*64,tx_index=0,value='1500000',asset_list=[dict(policy_id='79a27b3a483c70b4d816f9ed1fcbe7a7fb5be1c0ea4bd4a16e06bada',asset_name='73657474696e6773',quantity='1')],inline_datum={'bytes':'d87980'})]
     data=[dict(address=r.request.post_data_json['_addresses'][0],utxo_set=outputs)]
    elif u.path.startswith('/api/'):errors.append(u.path);return r.abort()
    else:return r.continue_()
@@ -100,6 +103,31 @@ with sync_playwright() as p:
   assert auth['scope']=='openid email profile' and device.startswith('addr_test1v')
   if os.environ.get('SPONSOR_BROWSER_TEST'):
    expect(page.locator('#pool-summary')).to_contain_text('23 tADA',timeout=20000)
+   page.evaluate('delete window.cardano')
+   page.click('#top-up')
+   expect(page.locator('#fund-result')).to_contain_text('pendiente',timeout=20000)
+   page.click('#fund-back')
+   page.keyboard.press('Escape')
+   expect(page.locator('#status')).to_contain_text('Cardano confirmó',timeout=20000)
+   expect(page.locator('#statusbar')).to_be_visible()
+   expect(page.locator('#account-access')).to_contain_text('12 tADA')
+   page.click('#sell')
+   expect(page.locator('#use-deployment')).to_be_enabled(timeout=20000)
+   expect(page.locator('#wallet-balance')).to_have_text('12.000000')
+   page.click('#use-deployment')
+   expect(page.locator('#profiles')).to_be_visible(timeout=15000)
+   page.locator('#profiles button').first.click()
+   expect(page.locator('#customer')).to_have_value(re.compile('addr_test1v.*'))
+   avatar=page.input_value('#customer')
+   assert avatar!=device
+   page.locator('#profiles button').last.click()
+   expect(page.locator('#customer')).not_to_have_value(avatar)
+   page.locator('#profiles button').first.click()
+   expect(page.locator('#customer')).to_have_value(avatar)
+   assert page.evaluate("document.documentElement.scrollWidth")<=width
+   page.fill('#customer',device)
+   assert not page.locator('#profiles [aria-pressed=true]').count()
+   page.click('#account-access')
    page.click('#top-up')
    expect(page.locator('#fund-result')).to_contain_text('Cardano confirmó',timeout=20000)
    expect(page.locator('#sponsor-claim')).to_contain_text('segunda ayuda')

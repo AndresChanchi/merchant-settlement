@@ -22,3 +22,21 @@ body .top nav [data-view=overview]{display:inline-flex}
 #account-box [hidden],#funding [hidden],#pool-summary[hidden]{display:none!important}
 @media(prefers-reduced-motion:no-preference){.late{animation:waitPulse 1.8s ease infinite alternate}@keyframes waitPulse{to{opacity:.68}}}
 @media(max-width:760px){body .top{padding:.6rem 3vw;gap:.4rem}body .top .utilities{display:flex;flex-wrap:wrap}body .top nav{font-size:.8rem}#account-box,#funding{max-height:72dvh}}
+body[data-view] #statusbar:not([hidden]){display:flex!important;position:fixed;inset:auto 1rem 1rem;margin:auto;max-width:56rem;z-index:950;box-shadow:0 10px 36px #10092840;border-radius:18px;flex-wrap:wrap;max-height:32dvh;overflow:auto}
+#statusbar .status-content{min-width:0;flex:1 1 14rem}
+#account-box #wallet-list button{display:flex;align-items:center;justify-content:flex-start;gap:14px;font-weight:650;background:var(--surface);margin:.55rem 0}
+#account-box #wallet-list button img,#account-box #wallet-list button:before{width:28px;height:28px;object-fit:contain;border-radius:9px}
+#account-box #wallet-list button:before{background:linear-gradient(135deg,#7548d8,#425bec);color:white}
+#account-box #wallet-list button:has(img):before{display:none}
+#account-box #wallet-list button:after{content:'›';margin-left:auto;font-size:1.35rem;color:var(--lilac)}
+#review-dialog{border:1px solid var(--line);border-radius:24px;padding:clamp(1rem,4vw,2rem);max-width:min(92vw,32rem);box-shadow:0 20px 90px #10052066}
+#review-dialog::backdrop{background:#110c23aa;backdrop-filter:blur(5px)}
+#review-dialog .actions button{flex:1;border-radius:14px;min-height:48px}
+#profiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin:.8rem 0}
+#profiles button{display:grid;place-items:center;padding:.8rem .2rem;border-radius:18px;border:1px solid var(--line);background:var(--surface);color:var(--ink);gap:.5rem}
+#profiles span{font-size:2rem;padding:.45rem;border-radius:50%;background:#dfcef9}
+#profiles button:nth-child(2) span{background:#fbd4ac}
+#profiles button:nth-child(3) span{background:#a5ebcf}
+#profiles button[aria-pressed=true],#profiles button:hover{outline:2px solid var(--lilac);background:color-mix(in srgb,var(--lilac) 14%,var(--surface))}
+#profiles-note,#payment-watch,#review-purpose{line-height:1.5;overflow-wrap:anywhere}
+#payment-watch,#review-purpose{padding:.85rem;border-radius:14px;background:color-mix(in srgb,var(--lilac) 12%,var(--surface));font-variant-numeric:tabular-nums}

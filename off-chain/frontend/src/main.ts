@@ -27,7 +27,7 @@ element('theme').addEventListener('click',()=>{root.dataset.theme=root.dataset.t
 document.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach(b=>b.addEventListener('click',()=>{setLanguage(b.dataset.lang!);renderView();setThemeLabel();}));
 document.querySelectorAll<HTMLElement>('[data-view]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();showView(b.dataset.view!);}));
 window.addEventListener('hashchange',route);
-document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b=>b.addEventListener('click',async()=>{if(loading)return;try{if(b.id==='connect'&&!local&&mode.value!=='public'&&mode.value!=='koios'&&!(element('provider-key') as HTMLInputElement).value.trim()){status(t('publicUnavailable'),true);return;}if(!engine){loading=true;renderView({connected:false,key:'',busy:true});status(t('loading'));note('info',t('loading'));engine=import('./features/settlement/controller');}const module=await engine;loading=false;await module.dispatch(b.id);}catch(e){loading=false;engine=undefined;note('error',safeError(e));status(t('rejected')+' '+safeError(e),true);renderView({connected:false,key:'',busy:false});}}));
+document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b=>b.addEventListener('click',async()=>{if(loading)return;try{if(b.id==='connect'&&!local&&mode.value!=='public'&&mode.value!=='koios'&&!(element('provider-key') as HTMLInputElement).value.trim()){status(t('publicUnavailable'),true);return;}if(!engine){loading=true;status(t('loading'));note('info',t('loading'));engine=import('./features/settlement/controller');}const module=await engine;loading=false;await module.dispatch(b.id);}catch(e){loading=false;engine=undefined;note('error',safeError(e));status(t('rejected')+' '+safeError(e),true);}}));
 document.querySelectorAll<HTMLElement>('[data-connect-shortcut]').forEach(b=>b.addEventListener('click',()=>element('connect').click()));
 element('dismiss-status').addEventListener('click',()=>{if(!journal.pending)element('statusbar').hidden=true;});
 element('copy').addEventListener('click',async()=>status(t(await copyNotes()?'copied':'copyFallback')));element('clear').addEventListener('click',clearNotes);
@@ -59,3 +59,5 @@ element('paste-customer').onclick=async()=>{
 customer.oninput=guide;
 document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',guide));
 guide();
+import {bindCustomers} from './features/welcome/customers';
+bindCustomers();

@@ -1,3 +1,6 @@
+import {selected,customerKey} from '../welcome/customers';
+import {permitted,split} from '../welcome/avatar.mjs';
+const tr=(es:string,en:string)=>document.documentElement.lang==='es'?es:en;
 import {social} from '../access/access';
 import {payer} from '../access/payer.mjs';
 import {readWallet,accountChanged,type WalletSession} from '../../shared/wallet-session';
@@ -65,6 +68,7 @@ async function connected(){
   note('info','Refreshing authorized wallet session');
   const fresh=principal?await readSocial(principal):await readWallet(preferredKeys(),session);
   await verifyWalletNetwork(fresh);
+  if(principal)invariant(social()===principal&&fresh.address===connectedAddress,'Session expired');
   adopt(fresh);observedTime=await chainTime(provider);
   note('info',`Wallet session verified: ${connectedKey}`);
   return fresh.wallet;
@@ -92,29 +96,60 @@ async function reconcile(){
   initProvider();await preprod();
   const pending=journal.pending;invariant(pending,'No pending transaction');
   status(`${t('reconciling')} ${pending.txId}`);
-  for(let i=0;i<8;i++){
+  for(let i=0;i<30;i++){
     try{
       const details=await provider.get('txs/'+pending.txId);
       if(details?.valid_contract===false){note('error','Ledger reports invalid contract execution; pending retained.');throw new Error('Ledger reports invalid contract execution');}
       const utxos=await provider.fetchUTxOs(pending.txId);
-      if(details?.valid_contract===true && details?.hash===pending.txId && utxos.length>0){save({confirmed:pending.next});status(`${t('included')}: ${pending.txId}`);render();return;}
+      if(details?.valid_contract===true && details?.hash===pending.txId && utxos.length>0){save({confirmed:pending.next});
+        window.dispatchEvent(new Event('merchant-funds-updated'));
+        if(principal&&social()===principal){
+          const k=principal;
+          try{const updated=await readSocial(k);if(social()===k&&principal===k)adopt(updated)}catch{note('warning','Balance pending')}
+        }
+        status(`${t('included')}: ${pending.txId}`);render();return;}
     }catch(e){note('warning',`Indexer attempt ${i+1}: ${safeError(e)}`);if(safeError(e).includes('invalid contract execution'))throw e;}
-    if(i<7)await sleep(4000);
+    if(i<29)await sleep(4000);
   }
   status(t('unknown'));
 }
-async function send(b:BuiltTx,action:string,changes:Partial<Manifest>){
+function purpose(action:string,changes:Partial<Manifest>){
+ const m=current(),amount=(changes.intent??m.intent)?.terms.gross;
+ const auto=m.avatar!==undefined;
+ const labels:Record<string,string>={
+  'test-asset':'40 000 MS-TEST + 5 tADA → '+changes.customerAddress,
+  merchant:tr('Crear tu comercio · 5 tADA en la cuenta','Create your store · 5 tADA in the account'),
+  issue:tr('Cobrar ','Request ')+amount+' MS-TEST · 6 tADA '+tr('de reserva','reserve')+
+    (auto?tr(' · Tu cliente de prueba pagará automáticamente esta factura desde su cuenta local.',' · Your test buyer will automatically pay this invoice from its local account.'):''),
+  fund:tr('Pagar ','Pay ')+amount+' MS-TEST · '+m.intent?.terms.merchant,
+  'demo-fund':tr('Pagar desde el cliente de prueba · ','Pay from the test buyer · ')+amount+' MS-TEST',
+  settle:tr('Liquidar ','Settle ')+changes.lotAmount+' MS-TEST',
+  withdraw:tr('Retirar ','Withdraw ')+m.lotAmount+' MS-TEST → '+connectedAddress
+ };
+ return labels[action]??action;
+}
+async function send(b:BuiltTx,action:string,changes:Partial<Manifest>,demo?:{signer:WalletSession['wallet'],automatic:boolean}){
+  const signing=demo?.signer??wallet;
+  const initial=current();
+  invariant(signing,'Session expired');
   invariant(!journal.pending,'Reconcile pending transaction first');
   invariant(BigInt(b.fee)>0n&&BigInt(b.fee)<=2000000n,'Preprod wallet fee limit exceeded');
   const entry:Entry={action,txId:b.txHash,feeLovelace:String(b.fee),unsignedBytes:b.tx.length/2};
   const summary=display({action,txId:b.txHash,feeLovelace:entry.feeLovelace,outputs:b.outputs,collateral:b.collateral});
   note('info',`Built ${action}: ${b.txHash}; fee ${b.fee} lovelace; unsigned bytes ${entry.unsignedBytes}`);
-  if(!await reviewTransaction(summary)){status(t('reviewCancelled'));return;}
-  status(t('signing'));wallet?.approve?.(b.txHash);await b.sign({partial:false});
+  if(!demo?.automatic){
+   const info=element('review-purpose');
+   info.hidden=false;info.textContent=purpose(action,changes);
+   try{if(!await reviewTransaction(summary)){status(t('reviewCancelled'));return false}}
+   finally{info.hidden=true}
+  }
+  invariant(current()===initial&&!journal.pending,'Workspace changed');
+  status(t('signing'));signing.approve?.(b.txHash);await b.sign({partial:false});
   const next:Manifest={...current(),...changes,history:[...current().history,entry]};
   save({confirmed:current(),pending:{next,txId:b.txHash}});render();
   status(`${t('submitting')} ${b.txHash}`);
-  await b.submit();await reconcile();if(!journal.pending){if(action==='merchant')showView('checkout');if(action==='settle')showView('treasury');try{observedTime=await chainTime(provider);}catch(e){note('warning',safeError(e));}}
+  await b.submit();await reconcile();if(!journal.pending){if(action==='merchant'&&document.body.dataset.view==='setup')showView('checkout');if(action==='settle'&&document.body.dataset.view==='checkout')showView('treasury');try{observedTime=await chainTime(provider);}catch(e){note('warning',safeError(e));}}
+  return !journal.pending;
 }
 const actions:Record<string,()=>Promise<void>|void>={};
 function run(id:string,f:()=>Promise<void>|void){actions[id]=f;}
@@ -124,11 +159,14 @@ export async function dispatch(id:string){
 }
 run('social',async()=>{
   const k=social();invariant(k,'Sign in with Google first');
-  clearWallet();initProvider();await preprod();
-  const fresh=await readSocial(k);await verifyWalletNetwork(fresh);
+  if(principal!==k)clearWallet();
+  initProvider();await preprod();
+  const fresh=await readSocial(k);
   if(current().settings)await verifySettings(provider,current().settings!);
-  observedTime=await chainTime(provider);invariant(social()===k,'Session expired');
-  principal=k;adopt(fresh);element('statusbar').hidden=!journal.pending;
+  invariant(social()===k,'Session expired');
+  principal=k;adopt(fresh);
+  note('info','Google · Preprod · '+fresh.utxos.length+' UTxOs');
+  if(!journal.pending)element('statusbar').hidden=true;
 });
 run('connect',async()=>{
   clearWallet();initProvider();await preprod();note('info','Opening wallet session');
@@ -151,13 +189,25 @@ run('refresh-payment',async()=>{
   invariant(fresh.merchantKey===m.merchantKey,'Merchant key changed');
   observedTime=await chainTime(provider);
   save({confirmed:{...m,account:fresh.account,intent:fresh.intent,phase:fresh.phase}});
-  status(t('included'));
+  if(!watching)status(t('included'));
 });
 run('recover',async()=>{initProvider();await preprod();invariant(!journal.pending,'Reconcile pending transaction first');invariant(!current().settings&&!current().history.length&&!current().account&&!current().lot&&!current().intent,'Existing workspace: refusing to replace an active account; use a new browser profile for a different account');const recovered=await recoverWorkspace(provider,recoveryRef(),field('recover-merchant'),field('recover-payment'));observedTime=await chainTime(provider);save({confirmed:recovered});clearWallet();status(t('included'));showView(recovered.lot?'treasury':recovered.intent?'checkout':'setup');});
 run('settings',async()=>{const w=await connected();invariant(!current().settings,'Settings already recorded');const s=await launchPaymentSettings({provider,network,wallet:w,fee:{paused:false,rate:100n,key:connectedKey}});invariant(s.deployment.authKeyHash===connectedKey,'Settings requires the active change credential; reconnect with the merchant single-address account');await send(s.built,'settings',{settings:s.ref,settingsDeployment:s.deployment,merchantKey:connectedKey});});
-run('mint',async()=>{const w=await connected();onlyMerchant();invariant(!current().asset,'Asset already recorded');const address=field('customer');invariant(deserializeAddress(address).pubKeyHash!==connectedKey,'Select a different payment key');invariant(address.startsWith('addr_test1')&&deserializeAddress(address).pubKeyHash,'Customer testnet payment address required');const native={type:'sig' as const,keyHash:connectedKey};const asset={policy:resolveNativeScriptHash(native),name:'4d532d54455354'};note('info','Building native asset mint');const b=await new TxBuilder({network,provider}).build([mint.native({script:native,assets:{[asset.name]:40000n}}),guard.pubKey({keyHash:connectedKey}),output({address,value:{lovelace:5_000_000n,[assetUnit(asset)]:40000n}})],{payer:w});await send(b,'test-asset',{asset,customerAddress:address});});
-run('merchant',async()=>{const w=await connected();onlyMerchant();const p=protocol(w);const asset=current().asset;invariant(asset&&!current().account,'Need demo asset and no existing merchant');const c=await p.createAccount(await seed(w),asset,{members:[connectedKey],threshold:1},[connectedKey],5_000_000n);await send(c.built,'merchant',{account:c.datum});});
-run('issue',async()=>{const w=await connected();onlyMerchant();const p=protocol(w);const gross=field('gross'),mins=Number(field('minutes'));invariant(/^\d+$/.test(gross)&&Number.isSafeInteger(mins)&&mins>=5&&mins<=1440,'Use positive integer units and 5–1440 minutes');const expiresAt=BigInt(await chainTime(provider))+BigInt(mins)*60000n;const c=await p.issue(await seed(w),await anchor(p),await settingsUtxo(),{gross:BigInt(gross),expiresAt,reserveKey:connectedKey,reserveAda:6_000_000n},[connectedKey],await before(expiresAt));await send(c.built,'issue',{intent:c.datum,phase:'open'});});
+run('mint',async()=>{const w=await connected();onlyMerchant();invariant(!current().asset,'Asset already recorded');const address=field('customer');invariant(deserializeAddress(address).pubKeyHash!==connectedKey,'Select a different payment key');invariant(address.startsWith('addr_test1')&&deserializeAddress(address).pubKeyHash,'Customer testnet payment address required');const avatar=selected(address);const native={type:'sig' as const,keyHash:connectedKey};const asset={policy:resolveNativeScriptHash(native),name:'4d532d54455354'};note('info','Building native asset mint');const b=await new TxBuilder({network,provider}).build([mint.native({script:native,assets:{[asset.name]:40000n}}),guard.pubKey({keyHash:connectedKey}),output({address,value:{lovelace:avatar===undefined?5_000_000n:split[0],[assetUnit(asset)]:40000n}}),...(avatar===undefined?[]:[output({address,value:{lovelace:split[1]}})])],{payer:w});await send(b,'test-asset',{asset,customerAddress:address,avatar});});
+run('merchant',async()=>{const w=await connected();
+ if(principal&&session&&session.utxos.reduce((sum,u)=>sum+qty(u,'lovelace'),0n)<12000000n){
+  status(tr('Para continuar, abre tu cuenta y solicita la segunda ayuda de 12 tADA.','Open your account and request the second 12 tADA grant to continue.'));
+  element('top-up').click();return;
+ }
+ onlyMerchant();const p=protocol(w);const asset=current().asset;invariant(asset&&!current().account,'Need demo asset and no existing merchant');const c=await p.createAccount(await seed(w),asset,{members:[connectedKey],threshold:1},[connectedKey],5_000_000n);await send(c.built,'merchant',{account:c.datum});});
+run('issue',async()=>{const w=await connected();onlyMerchant();const p=protocol(w);const gross=field('gross'),mins=Number(field('minutes'));invariant(/^\d+$/.test(gross)&&Number.isSafeInteger(mins)&&mins>=5&&mins<=1440,'Use positive integer units and 5–1440 minutes');const expiresAt=BigInt(await chainTime(provider))+BigInt(mins)*60000n;const c=await p.issue(await seed(w),await anchor(p),await settingsUtxo(),{gross:BigInt(gross),expiresAt,reserveKey:connectedKey,reserveAda:6_000_000n},[connectedKey],await before(expiresAt));
+ const m=current();
+ const approval=m.avatar===undefined?undefined:{
+  address:m.customerAddress,merchant:connectedKey,marker:c.datum.terms.marker,gross:c.datum.terms.gross
+ };
+ if(approval)invariant(approval.gross<=40000n,'Max 40 000 MS-TEST');
+ if(await send(c.built,'issue',{intent:c.datum,phase:'open',started:Date.now()})&&approval)await payDemo(approval);
+});
 run('fund',async()=>{const w=await connected();invariant(connectedKey!==current().merchantKey,'Connect customer account');const recipient=current().customerAddress;if(recipient)invariant(deserializeAddress(recipient).pubKeyHash===connectedKey,'Connect the recorded customer payment key');const p=protocol(w);const i=await intent(p);const c=await p.fund(i,await settingsUtxo(),connectedKey,await before(i.datum.terms.expiresAt));await send(c.built,'fund',{intent:c.datum,phase:'funded'});});
 run('settle',async()=>{const w=await connected();invariant(!current().lot,'Withdraw recorded lot before another settlement in this demo console');const p=protocol(w);const i=await intent(p);const b=await p.settle(i,await anchor(p),await before(i.datum.terms.expiresAt));await send(b,'settle',{phase:'settled',lot:{marker:i.datum.terms.merchant,asset:i.datum.terms.asset},lotTx:b.txHash,lotAmount:i.datum.terms.gross-i.datum.terms.gross*i.datum.terms.feeBps/10000n});});
 run('refund',async()=>{const w=await connected();const p=protocol(w);const i=await intent(p);await send(await p.refund(i,await after(i.datum.terms.expiresAt)),'refund',{phase:'refunded'});});
@@ -190,11 +240,12 @@ export async function poolTransaction(ref:string,user:{id:string,address:string}
   initProvider();await preprod();
   const k=social();
   invariant(!executor||!!ref&&target===user.address&&!!slot,'Expected a self grant');
-  const fresh=executor?await readWallet([],undefined,executor):user.id==='google'&&k?await readSocial(k):await readWallet();
+  invariant(executor||user.id!=='google'||k,'Session expired');
+  const fresh=executor?await readWallet([],undefined,executor):user.id==='google'?await readSocial(k!):await readWallet();
   if(!executor)invariant(fresh.address===user.address,'Account changed');
   await verifyWalletNetwork(fresh);
   invariant(fresh.collateral.length,'Collateral required for funding or executing');
-  if(!executor&&user.id==='google')principal=k;
+  if(!executor&&user.id==='google'){invariant(k&&social()===k,'Session expired');principal=k;adopt(fresh)}
   const initial=ref?undefined:await seed(fresh.wallet,10_000_000n);
   if(initial)ref=initial.input.txHash+'.'+initial.input.outputIndex;
   const tx=await community(provider,fresh.wallet,ref,initial,target,network,slot);
@@ -250,4 +301,54 @@ export async function inspectPool(ref:string,address?:string){
  const {utxo,entries,ada}=await poolState(provider,ref);
  const key=address?deserializeAddress(address).pubKeyHash:undefined;
  return {...reserve(ada,entries,key),address:utxo.output.address,hash:utxo.input.txHash};
+}
+
+export async function included(hash:string){
+ initProvider();await preprod();
+ const info=await provider.get('txs/'+hash);
+ return info?.hash===hash&&info.valid_contract===true;
+}
+
+type Approval={address?:string,merchant:string,marker:string,gross:bigint};
+async function payDemo(approval?:Approval){
+ const m=current();
+ onlyMerchant();
+ invariant(m.avatar!==undefined&&m.intent&&m.phase==='open'&&!journal.pending,'No open demo invoice');
+ const {marker,gross,expiresAt}=m.intent.terms;
+ const k=await customerKey(connectedKey,m.avatar,true);
+ const actual={address:k.address,merchant:connectedKey,marker,gross};
+ invariant(k.address===m.customerAddress&&k.hash!==connectedKey&&permitted(approval??actual,actual),'Wrong demo buyer');
+ const valid=()=>current()===m&&connectedKey===actual.merchant&&(!principal||social()===principal);
+ status(tr('El cliente de prueba está pagando…','Test customer is paying…'));
+ const coins=await provider.fetchAddressUTxOs(k.address);
+ const unit=assetUnit(m.intent.terms.asset);
+ invariant(coins.every(u=>u.output.address===k.address)&&coins.reduce((n,u)=>n+qty(u,unit),0n)>=gross,'MS-TEST · saldo insuficiente / insufficient balance');
+ const collateral=coins.filter(u=>u.output.amount.length===1&&qty(u,'lovelace')===split[1]).slice(0,1);
+ invariant(collateral.length===1,'Missing demo collateral');
+ const signer=payer(k,coins,collateral,valid);
+ const p=protocol(signer);
+ const c=await p.fund(await intent(p),await settingsUtxo(),k.hash,await before(expiresAt));
+ invariant(valid()&&BigInt(c.built.fee)<=1000000n,'Demo fee or session limit');
+ await send(c.built,'demo-fund',{intent:c.datum,phase:'funded'},{signer,automatic:!!approval});
+}
+run('demo-pay',async()=>{await connected();await payDemo()});
+let watching=false;
+export async function watchInvoice(){
+ if(busy||journal.pending||current().phase!=='open'||current().avatar!==undefined||connectedKey!==current().merchantKey)return;
+ busy=true;watching=true;render();
+ try{
+  await actions['refresh-payment']();
+  if(current().phase==='funded')status(tr('Pago recibido en Cardano','Payment received on Cardano'));
+ }catch(e){note('warning',safeError(e))}
+ finally{watching=false;busy=false;render()}
+}
+
+export async function refreshSocial(){
+ const k=principal;
+ if(!busy&&k&&social()===k){
+  try{
+   const fresh=await readSocial(k);
+   if(!busy&&principal===k&&social()===k){adopt(fresh);render()}
+  }catch{note('warning','Balance pending')}
+ }
 }

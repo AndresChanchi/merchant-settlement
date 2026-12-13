@@ -1,3 +1,4 @@
+import {connection} from './connection.mjs';
 import {resume} from './resume.mjs';
 const sessionKey='ms:preprod:login:v1';
 let expiry=0;
@@ -150,6 +151,7 @@ function draw(){
 export function currentUser(){return active}
 let restoring=false;
 let pending='';
+let afterGrant='';
 function signedIn(id:string,name:string,address:string){
  active={id,name,address};coins=undefined;
  if(id!=='google'&&!restoring)localStorage.setItem(sessionKey,JSON.stringify({wallet:id,address,until:now()+900}));
@@ -185,6 +187,15 @@ async function refresh(){
  clearInterval(interval);
  if(version===revision){el('balance').classList.remove('late');draw()}
 }
+async function activate(){
+ const user=active;
+ if(!user)return;
+ try{
+  const engine=await import('../settlement/controller');
+  if(user!==active)return;
+  await engine.dispatch(connection(user.id,social()?.address===user.address));
+ }catch(e){(await import('../../app/view')).status(String(e),true)}
+}
 function scan(){
  const list=el('wallet-list');
  list.replaceChildren();
@@ -192,6 +203,10 @@ function scan(){
   const button=document.createElement('button');
   button.textContent=name.replace(/^./,x=>x.toUpperCase());
   button.dataset.initial=name[0].toUpperCase();
+  const icon=(window as any).cardano[id]?.icon;
+  if(typeof icon==='string'&&icon.length<150000&&/^data:image\/(png|webp|jpeg|svg\+xml);base64,/i.test(icon)){
+   const img=new Image();img.alt='';img.onerror=()=>img.remove();img.src=icon;button.prepend(img);
+  }
   list.append(button);
   button.onclick=async()=>{
    const attempt=begin();
@@ -260,7 +275,7 @@ export function bindAccess(){
   }else showView('activity');
   const engine=await import('../settlement/controller');
   if(!current().intent)await engine.dispatch('recover');
-  if(current().intent){if(active.id==='google'&&coins===0n){el('top-up').click();return;}await engine.dispatch(active.id==='google'?'social':'connect');}
+  if(current().intent){if(active.id==='google'&&coins===0n){afterGrant='personal-pay';el('top-up').click();return;}await activate();}
  };
  for(const id of ['account-box','funding']){
   const panel=el(id) as HTMLDialogElement;
@@ -273,7 +288,7 @@ export function bindAccess(){
  }
 
  for(const button of document.querySelectorAll<HTMLElement>('[data-connect-shortcut],#connect')){
-  button.addEventListener('click',event=>{event.stopImmediatePropagation();open()},true);
+  button.addEventListener('click',event=>{event.stopImmediatePropagation();if(active)void activate();else open()},true);
  }
  el('cancel-login').onclick=()=>{stop();status('')};
  d.addEventListener('close',()=>{pending='';stop();status('')});
@@ -285,17 +300,31 @@ export function bindAccess(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active)void refresh()});
  el('provider-mode').addEventListener('change',()=>void refresh());
  void restore();
- window.addEventListener('merchant-funds-updated',()=>void refresh());
+ window.addEventListener('merchant-funds-updated',async()=>{
+  await refresh();
+  if(!coins||active?.id!=='google')return;
+  if(afterGrant){
+   const action=afterGrant;afterGrant='';
+   if((el('funding') as HTMLDialogElement).open){
+    (el('funding') as HTMLDialogElement).close();el(action).click();
+   }
+  }else if(document.body.dataset.audience){
+   const engine=await import('../settlement/controller');
+   await engine.refreshSocial();
+  }
+ });
  el('copy-user').onclick=async()=>{
   try{await navigator.clipboard.writeText(active!.address);el('copy-user').textContent='✓';setTimeout(()=>el('copy-user').textContent='⧉',1600)}
   catch{getSelection()?.selectAllChildren(el('access-address'))}
  };
  el('personal-connect').onclick=async()=>{
   if(!active)return;
-  if(active.id==='google'&&coins===0n){el('top-up').click();return;}
+  if(active.id==='google'&&coins===0n){afterGrant='personal-connect';el('top-up').click();return;}
   d.close();document.body.dataset.audience='seller';el('bill-entry').hidden=true;el('role-guide').textContent='';showView('setup');
-  const engine=await import('../settlement/controller');
-  await engine.dispatch(active.id==='google'?'social':'connect');
+  await activate();
+  const {current}=await import('../deployment/journal');
+  const m=current();
+  if(m.account&&(!social()||social()?.hash===m.merchantKey))showView(m.lot?'treasury':'checkout');
  };
  window.addEventListener('focus',()=>{if(d.open&&!active&&el('connecting').hidden)scan()});
  document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',draw));

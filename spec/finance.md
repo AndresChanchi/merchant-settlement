@@ -24,7 +24,7 @@ Run the finance Aiken suite, the role-demo Node tests and the isolated Lucid emu
 
 Preprod experiment only. A borrower locks 15 tADA for a named lender and a fixed deadline 24 hours after the quote. The borrower can cancel an unfunded offer. Until one hour before expiry, that lender can pay 10 tADA to the borrower and recreate the locked output with the same terms marked active. Before expiry the borrower releases collateral by paying exactly 11 tADA to the lender. After expiry only the lender can seize the 15 tADA. The terms are deliberately fixed for testing. Borrowing the same asset as collateral reduces available cash and carries a cost. It is unsuitable as working capital. No oracle, automatic liquidation or off-chain credit assessment is involved.
 
-Only one script input is permitted. The signatory and validity interval determine the transition. Receipt destinations are enterprise addresses for the payment credentials, including when a base address was entered. Use accounts that can access those addresses. Refresh before the deadline and leave time for inclusion.
+Only one script input is permitted. The signatory and validity interval determine the transition. New UI offers use advance_base with both payment hashes and both optional stake key hashes. An empty stake field encodes an enterprise address. A base address must round-trip exactly. The original advance script remains readable and spendable under its original enterprise payout rules. Use the exact active payment account throughout. Refresh before the deadline and leave time for inclusion.
 
 ## Invoice proceeds
 

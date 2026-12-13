@@ -1,0 +1,15 @@
+{$RELAY_HOST} {
+    @relay {
+        method POST OPTIONS
+        path /claim /status
+    }
+    handle @relay {
+        request_body {
+            max_size 2KB
+        }
+        reverse_proxy 127.0.0.1:5175
+    }
+    handle {
+        respond 404
+    }
+}

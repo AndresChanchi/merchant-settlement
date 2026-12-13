@@ -1,3 +1,4 @@
+import {dedicated,origin as httpsOrigin} from './gateway.mjs';
 import {createServer} from 'node:http';
 import {existsSync,readFileSync,writeFileSync,openSync,closeSync,fsyncSync,renameSync,statSync,unlinkSync} from 'node:fs';
 import {join} from 'node:path';
@@ -12,11 +13,11 @@ function readPrivate(path){const mode=statSync(path);check(mode.isFile()&&(mode.
 function atomic(path,data){const tmp=path+'.tmp';let fd;
  try{fd=openSync(tmp,'wx',0o600);writeFileSync(fd,JSON.stringify(data,null,2)+'\n');fsyncSync(fd);closeSync(fd);fd=undefined;renameSync(tmp,path);const d=openSync(dir,'r');try{fsyncSync(d)}finally{closeSync(d)}}
  catch(e){if(fd!==undefined)closeSync(fd);try{unlinkSync(tmp)}catch{}throw e;}}
-// An independent operator supplies an existing, dedicated testnet signer via stdin.
-// No wallet file, password or mnemonic is created or stored by this adapter.
+// Public mode accepts only a passphrase on stdin. Legacy local mode uses an existing testnet signer.
 const chunks=[];let size=0;
 for await(const chunk of process.stdin){size+=chunk.length;check(size<=2048,'Signer input too large');chunks.push(chunk);}
-const input=Buffer.concat(chunks);const words=input.toString('utf8').trim().split(/\s+/);input.fill(0);for(const c of chunks)c.fill(0);
+const input=Buffer.concat(chunks);const remote=process.env.MS_REMOTE==='yes';
+const words=remote?dedicated(dir,input.toString('utf8').replace(/\r?\n$/,''),process.env.MS_INIT==='yes'&&command==='init'):input.toString('utf8').trim().split(/\s+/);input.fill(0);for(const c of chunks)c.fill(0);
 check([12,15,18,21,24].includes(words.length),'Dedicated testnet mnemonic required');
 const key=(process.env.DEMETER_API_KEY??'').trim();
 check(!key||/^[A-Za-z0-9_-]+$/.test(key),'Invalid Demeter key');
@@ -29,7 +30,8 @@ const pool=process.env.SPONSOR_POOL??'';check(validPool(pool),'Set SPONSOR_POOL 
 const max=Number(process.env.SPONSOR_MAX_GRANTS??'10'),rate=Number(process.env.SPONSOR_RATE??'4');
 const origin=process.env.SPONSOR_ORIGIN??'http://localhost:5173';const parsed=new URL(origin);
 check(parsed.origin===origin&&(parsed.protocol==='https:'||['http://localhost:5173','http://127.0.0.1:5173'].includes(origin)),'Exact HTTPS or local frontend origin required');
-const journal=join(dir,'journal.json');
+if(remote)httpsOrigin(origin);
+const journal=join(dir,remote?'journal-'+pool+'.json':'journal.json');
 
 function recipient(address){check(typeof address==='string'&&/^addr_test1[a-z0-9]{50,115}$/.test(address),'Invalid recipient');
  const alphabet='qpzry9x8gf2tvdw0s3jn54khce6mua7l';const a=alphabet.indexOf(address[10]),b=alphabet.indexOf(address[11]);
@@ -44,8 +46,9 @@ if(process.env.SPONSOR_PREFLIGHT==='1'){
  const collateral=available.find(u=>u.output.amount.length===1&&qty(u,'lovelace')===5000000n);
  check(collateral,'Executor needs a separate 5 tADA output at '+executor);
  check(available.some(u=>u!==collateral&&qty(u,'lovelace')>=2000000n),'Fund a separate operating output at '+executor);
- check(live.ada>=23000000n,'No grants available');
- console.log('PASS Preprod · collateral and pool · '+String((live.ada-10000000n)/13000000n)+' grants');
+ const ticket=pool.startsWith('v2-')?25000000n:13000000n;
+ check(live.ada>=10000000n+ticket,'No grants available');
+ console.log('PASS Preprod · collateral and pool · '+String((live.ada-10000000n)/ticket)+' grants');
 }
 if(!existsSync(journal))atomic(journal,empty(pool,executor));
 const initial=readPrivate(journal);
@@ -64,12 +67,13 @@ const service=createService({pool,executor,initial,save:s=>atomic(journal,s),rec
   if(info?.hash!==r.hash)return 'pending';if(info.valid_contract===false)return 'failed';
   if(info.valid_contract!==true)return 'pending';
   const outputs=await provider.fetchUTxOs(r.hash);
-  return hasGrant(outputs,r.address)&&outputs.some(u=>qty(u,identity.unit)===1n)?'confirmed':'pending';
+  return hasGrant(outputs,r.address,pool.startsWith('v2-'))&&outputs.some(u=>qty(u,identity.unit)===1n)?'confirmed':'pending';
  }});
 // Only loopback. To expose it, use an HTTPS reverse proxy with request rate limits.
 const server=createServer(async(req,res)=>{
  const cors=req.headers.origin===origin;const reply=(status,body)=>{if(res.destroyed||res.writableEnded)return;res.writeHead(status,{'content-type':'application/json','cache-control':'no-store','x-content-type-options':'nosniff',...(cors?{'access-control-allow-origin':origin,'vary':'Origin','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'content-type'}:{})});res.end(JSON.stringify(body));};
  if(!cors)return reply(403,{error:'Origin not allowed'});
+ if(req.url==='/operator'&&req.method==='POST')return reply(200,{pool,executor,network:'Preprod'});
  if(!['/claim','/status'].includes(req.url??''))return reply(404,{error:'Not found'});
  if(req.method==='OPTIONS')return reply(204,{});
  if(req.method!=='POST'||req.headers['content-type']?.split(';')[0]!=='application/json')return reply(415,{error:'JSON POST required'});

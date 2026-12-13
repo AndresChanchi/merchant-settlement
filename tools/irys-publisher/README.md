@@ -4,7 +4,7 @@ This tool adapts [Vigiver's publisher](https://github.com/AndresChanchi/vigiver/
 
 ## Distribution
 
-Export C as the absolute path to the matching release installer. Check the [public configuration](../../docs/PREPROD.md) first. Only use a dedicated testnet Foundry keystore. Stop the preview before building. This builds the site again and inventories the callback, index and assets. It does not require a relay.
+Use the in-repository publisher directly; no external Python installer is required. Export `VITE_GOOGLE_CLIENT_ID` with the public Web client ID. Check the [public configuration](../../docs/PREPROD.md) first. The standalone public build pins the documented Sapphire and V2 references, uses Koios and rejects frontend-local dotenv files. Only use a dedicated testnet Foundry keystore. Stop the preview before building. This builds the site again and inventories the callback, index and assets. It does not require a relay.
 
 ```bash
 mise install node@26.14.0
@@ -47,9 +47,9 @@ New Google device accounts display a private MS1 recovery code once. It contains
 
 The offline membership test uses libsodium Ristretto255 and a Fiat–Shamir Schnorr OR proof over a trusted ordered roster. It demonstrates knowledge of one secret without identifying the member. It does not validate an OIDC token, issue credentials, prevent Sybil identities, hide on-chain payment addresses or authorize funds. A verifier must issue and consume unpredictable single-use challenges. The test uses fixed fixtures. The experiment is unaudited and deliberately disconnected from payment signing.
 
-## Release installer shortcuts
+## Historical release installer shortcuts
 
-After applying both signed commits, set IRYS_ACCOUNT, IRYS_ADDRESS and a new IRYS_BUILD_DIR as above. Run the dependency setup above once. Use the same directory throughout.
+At implementation revision `3f3c479`, the external helper supported the following shortcuts. For later commits use the direct publisher above. Set IRYS_ACCOUNT, IRYS_ADDRESS and a new IRYS_BUILD_DIR as above. Run the dependency setup above once. Use the same directory throughout.
 
 - `python3 "$C" irys-plan` builds once and quotes the frozen inventory. It sets no spending limit.
 - `python3 "$C" irys-fund` prompts for a maximum including gas in wei. Skip if depositWei is zero. Use `irys-reconcile` for a pending deposit.
@@ -57,3 +57,13 @@ After applying both signed commits, set IRYS_ACCOUNT, IRYS_ADDRESS and a new IRY
 - Open the verified URL with the final slash. Register the actual loaded origin and callback path in Google, including any manifest-specific CDN origin you use. Test a fresh login, a copied invoice and a reload on #treasury. Browser storage is separate across origins.
 
 The distribution contains the app shell, lazy chunks and OAuth callback. Only hash routes are supported. External browser requests to Google, Cardano providers and Sapphire still require internet connectivity. Devnet is for testing.
+
+## Read-only gateway recovery
+
+Use the original frozen directory, not a new build:
+
+```sh
+python3 tools/irys-publisher/verify_release.py "$IRYS_BUILD_DIR"
+```
+
+This checks an existing complete journal or a pending manifest with all item IDs, verifies bytes and MIME from the effective gateway URL and records the actual OAuth origin/callback in a sibling `.gateway-check.json`. A partial journal is diagnostic only; the tool does not fund, upload or alter upload journals. Direct item visibility alone is not a working manifest. `browserAcceptance` stays false until independently tested. An existing `*.release.json` remains untouched.

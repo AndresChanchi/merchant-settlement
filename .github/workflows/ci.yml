@@ -1,0 +1,58 @@
+name: Cardano release checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ledger:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARDANO_INIT_REQUIRE_DEVNET: '1'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v3
+      - name: Download pinned Yaci runtime
+        run: mise exec -- yaci-devkit download --overwrite
+      - name: Build and mandatory ledger tests
+        run: |
+          mise exec -- just build
+          (cd on-chain && mise exec -- aiken check --deny --seed 3182733106 --max-success=1000)
+          mise exec -- just test
+  browser-and-publisher:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+      VITE_GOOGLE_CLIENT_ID: 123.apps.googleusercontent.com
+      VITE_GOOGLE_CLIENT_SECRET: ''
+      VITE_SAPPHIRE_CONTRACT: '0x1111111111111111111111111111111111111111'
+      VITE_SAPPHIRE_PUBKEY: 197f6b23e16c8532c6abc838facd5ea789be0c76b2920334039bfa8b3d368d61
+      VITE_SPONSOR_URL: ''
+      VITE_LOCAL_KOIOS: '0'
+      VITE_LOCAL_DEMETER: '0'
+      VITE_ROLE_RUNNER: '0'
+      VITE_PUBLIC_PREPROD_ENDPOINT: ''
+      DEMETER_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v3
+      - name: Build browser fixture (not deployable)
+        run: mise exec -- just build-frontend
+      - name: Install isolated headless Chromium
+        run: |
+          python3 -m venv "$RUNNER_TEMP/merchant-venv"
+          "$RUNNER_TEMP/merchant-venv/bin/python" -m pip install playwright==1.66.0 cryptography==51.0.1
+          "$RUNNER_TEMP/merchant-venv/bin/python" -m playwright install --with-deps chromium
+      - name: Browser fixture and publisher tests
+        run: |
+          (cd off-chain && "$RUNNER_TEMP/merchant-venv/bin/python" scripts/role-demo/irys.test.py)
+          (cd tools/irys-publisher && python3 -m unittest test_verify_release && mise exec -- bun install --frozen-lockfile --ignore-scripts && mise exec -- node --test test_item_id.mjs test_signer.mjs)

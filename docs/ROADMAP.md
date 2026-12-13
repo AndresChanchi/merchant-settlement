@@ -2,6 +2,8 @@
 
 ## December 13 checkpoint
 
+See [release and verification](RELEASE.md) for the current implementation evidence. The external installer’s fast `all` gate is not the mandatory full Yaci release check. The browser fixture is not real hosted OAuth. Irys can be verified independently and is optional for submission.
+
 - Verified the deployed sponsor, [first grant and subsequent mint](PREPROD.md#verified-payout).
   Browser automation uses fixtures. The operator also tested a new account on Preprod.
 - A local [campaign contract](../tools/sapphire/README.md#campaign-lab) verifies

@@ -6,6 +6,10 @@ Git history. The repository, not an earlier conversation or this checkpoint,
 is authoritative. This page records the last observed checkpoint; verify HEAD
 and working-tree status before changing anything.
 
+## 2026-12-13 · Release checkpoint
+
+The implementation checkpoint is `3f3c479dffdb6e966176d0e103f0641e5a8d3d9a`. See [release and verification](../RELEASE.md) for the exact test scope, current operations and CI/manual CD. Earlier entries are historical, not current acceptance claims. The hosted release must be verified separately.
+
 ## 2026-12-13 · Preprod onboarding
 
 Start with [funding and release checks](../PREPROD.md). The signed source

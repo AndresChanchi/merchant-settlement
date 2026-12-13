@@ -66,9 +66,7 @@ unable to report availability. Check any pending contribution by hash first.
 
 ## Public build configuration
 
-Use the existing verified checkout with the matching release helper in C.
-The helper is a local convenience. A clean clone can use the direct build
-below after independently verifying the published deployment.
+Use a clean clone and the direct build below after independently verifying the published deployment. The historical external release helper is optional and pinned to its own source revision. See [release and verification](RELEASE.md).
 
 | Variable | Scope |
 | --- | --- |

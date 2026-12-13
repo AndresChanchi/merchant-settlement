@@ -183,8 +183,22 @@ def build(folder):
     require(not command('git','status','--porcelain','--untracked-files=all','--','off-chain/frontend','off-chain/src','off-chain/bun.lock','on-chain/validators','tools/irys-publisher',cwd=repo),'Commit build inputs first')
     rev = command('git','rev-parse','HEAD',cwd=repo)
     import shutil
-    script=Path(os.environ['C']).expanduser().resolve()
-    subprocess.run([sys.executable,str(script),'build-public'],cwd=repo,check=True)
+    # Standalone public build: no external installer, operator journal or secret required.
+    require(not command('git','status','--porcelain','--untracked-files=no',cwd=repo),'Commit tracked source changes first')
+    env={k:v for k,v in os.environ.items() if not k.startswith('VITE_')}
+    client=os.environ.get('VITE_GOOGLE_CLIENT_ID','').strip()
+    require(re.fullmatch(r'[A-Za-z0-9_-]+\.apps\.googleusercontent\.com',client),'Set the public Google Web client ID')
+    env.update(VITE_GOOGLE_CLIENT_ID=client,VITE_GOOGLE_CLIENT_SECRET='',DEMETER_API_KEY='',
+        VITE_ROLE_RUNNER='0',VITE_LOCAL_DEMETER='0',VITE_LOCAL_KOIOS='0',VITE_SPONSOR_URL='',
+        VITE_PUBLIC_PREPROD_ENDPOINT='',
+        VITE_SAPPHIRE_CONTRACT='0x3C89C9790c8777266510A847e055Ab6c2Ae71Aaa',
+        VITE_SAPPHIRE_PUBKEY='491bd3d53f8e08b7a9ab2e1f889e7c7ccf5eab5064f63ccebaf92ee2520c93aa',
+        VITE_COMMUNITY_POOL='v2-0b425857adce2db49d4a8e7e4e4de16458420fc962526a0c0bdd39e2c6bed41e.1')
+    # Vite reads mode-local dotenv files too. Refuse custom files rather than risk publishing secrets.
+    frontend=repo/'off-chain/frontend'
+    for name in ('.env','.env.local','.env.production','.env.production.local'):
+        require(not (frontend/name).exists(),'Use a clean clone with no frontend '+name+' for public builds')
+    subprocess.run(['mise','exec','--','just','build-frontend'],cwd=repo,env=env,check=True)
     source=repo/'off-chain/frontend/dist'
     inventory(source)
     shutil.copytree(source,folder,symlinks=True)

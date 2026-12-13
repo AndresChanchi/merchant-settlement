@@ -24,6 +24,14 @@ The current faucet remains open. A separate test contract exercises one
 reservation per enrolled key. Availability depends on fresh donations. The [Irys publisher](tools/irys-publisher/README.md)
 packages the static frontend. See [remaining release checks](docs/ROADMAP.md).
 
+## Application
+
+![Merchant Settlement home, local Preprod preview](docs/media/hero.webp)
+
+![Treasury and funding, local Preprod preview](docs/media/treasury.webp)
+
+These screenshots show the maintainer’s local interface, not independent proof of chain inclusion or public hosting.
+
 ## Problem
 
 Accepting digital payments is only the beginning of
@@ -128,8 +136,7 @@ No speculative governance token is required.
 
 ## Development
 
-The engineering baseline is verified locally. Merchant protocol
-implementation is in progress; see the engineering handoff.
+The December 13 release candidate extends the previously ledger-tested merchant core. See [release and verification](docs/RELEASE.md) for the exact test boundaries and clean-clone instructions.
 
 The following commands originate from the
 generated scaffold:
@@ -138,8 +145,7 @@ generated scaffold:
     just test
     just test-integration
 
-Toolchain configuration and reproducible setup
-instructions will be documented as they are verified.
+Install the pinned tools with `mise install`, then use `mise exec -- just build` and `mise exec -- just test`. See the [release runbook](docs/RELEASE.md) for Yaci runtime setup and mandatory E2E checks.
 
 ## Development status
 
@@ -156,8 +162,7 @@ machine-checked financial model in Lean 4.
 
 See [ledger evidence](evidence/verification/merchant-devnet.json).
 
-Preprod deployment, the public frontend and live private social
-authentication remain separate acceptance targets.
+The reference Preprod merchant lifecycle and a Sapphire-sponsored payout are documented below and in [Preprod operations](docs/PREPROD.md). Public hosting, live OAuth acceptance and on-chain private authentication are separate gates.
 
 ContractsLibrary is currently pre-release
 and unaudited.
@@ -203,7 +208,7 @@ checkpoint, reproduction commands and next implementation steps.
 
 ## Preprod application
 
-Select Collect a payment to manage invoices or Pay an invoice to inspect a store link. Test receipts and practice live in the judge tools. A relayer submits transactions. The treasury holds proceeds under script rules. Read [account modes and Google consent](off-chain/frontend/ACCESS.md) before funding an account. The [community reserve](spec/community.md) is experimental. Grant links need an executor and a funded pool. This checkpoint has no verified pool deployment.
+Select Collect a payment to manage invoices or Pay an invoice to inspect a store link. Test receipts and practice live in the judge tools. A relayer submits transactions. The treasury holds proceeds under script rules. Read [account modes and Google consent](off-chain/frontend/ACCESS.md) before funding an account. The [community reserve](spec/community.md) has V1 and V2 variants. V2 is pinned to the seed in [Preprod operations](docs/PREPROD.md). The optional HTTP executor is independent; the separate Sapphire test faucet can sponsor an empty account without it.
 
 Run `mise exec -- just frontend` from the repository root. Open
 http://localhost:5173 in a clean browser profile. Use a Preprod CIP-30 wallet
@@ -251,7 +256,7 @@ Run `mise exec -- just verify-preprod` for a fresh read. The four checkout opera
    a funded payment after expiry. Withdraw the lot using the merchant key.
    Key rotation and multiple concurrent lots require the protocol API.
 
-[Business pitch](docs/pitch.pdf) · [Acceptance and roadmap](docs/ROADMAP.md)
+[Release and verification](docs/RELEASE.md) · [Acceptance and roadmap](docs/ROADMAP.md)
 
 ## Optional HTTP executor for community pools
 
@@ -270,6 +275,21 @@ must match the requested slot. Only this optional HTTP adapter needs an operator
 
 ## Preprod treasury experiment
 
-Open **DeFi · Preprod** from your account for fully funded credits, a native two-way MS-TEST market, individual liquidity positions and percentage distributions. See the [rules and walkthrough](spec/finance.md). Public network acceptance is pending.
+Open **DeFi · Preprod** from your account for fully funded credits, a native two-way MS-TEST market, individual liquidity positions and percentage distributions. See the [rules and walkthrough](spec/finance.md). The finance emulator and browser fixture cover these paths. Public transaction evidence for every finance operation is not yet recorded.
 
 The home screen offers a wallet-free swap simulation in English, Spanish, Portuguese and Russian. The treasury also supports fixed-term test loans and a read-only Minswap V2 market preview. Select the partner option on a settled invoice to divide the proceeds in one approved withdrawal.
+
+### Additional compiled Preprod script identities
+
+The following identities are derived from the release blueprint, not a claim that every script has a confirmed Preprod output. The V2 seed is documented in the [Preprod runbook](docs/PREPROD.md). Independently check live or historical use before claiming deployment.
+
+| Component | Script hash / policy | Preprod address |
+|---|---|---|
+| Community V2 | `c085bb8c0e89614e3cd708ccce08df04b80f1a9a43539fd29cd64be9` | `addr_test1wrqgtwuvp6ykzn3u6uyvensgmuztsrc6nfp4887jnntyh6ghmurk3` |
+| Finance | `1ed5caed7523058ebc2a985e242dfbf8b349712e10a815ae2a52952f` | `addr_test1wq0dtjhdw53str4u92v9ufpdl0utxjt39cg2s9dw9fff2tc75n74c` |
+| Advance (legacy) | `6d88c1f611ed3cbe6afdfeda4a7583d3734b9f070d11bdd9444b3b7b` | `addr_test1wpkc3s0kz8kne0n2lhld5jn4s0fhxjulqux3r0weg39nk7chq9c5f` |
+| Advance (base address) | `f7fdf07900928c6e4757f0bd4f1e00359f6016056b92505192ef11b8` | `addr_test1wrmlmureqzfgcmj82lct6nc7qq6e7cqkq44ey5z3jth3rwqc0duxy` |
+
+## Release automation
+
+[CI workflow](.github/workflows/ci.yml) · [Manual Irys CD](tools/irys-publisher/README.md) · [Release evidence](docs/RELEASE.md). The hosted URL is pending independent gateway and live browser verification.

@@ -1,0 +1,12 @@
+services:
+  gateway:
+    image: IMAGE_DIGEST
+    platform: linux/amd64
+    ports:
+      - "8080:8080"
+    volumes:
+      - budget:/data
+    environment:
+      - DEMETER_API_KEY=${DEMETER_API_KEY}
+volumes:
+  budget:

@@ -88,3 +88,5 @@ at genesis, while WSL curl timed out separately. Neither establishes an empty fu
 - In fresh profiles test Google sign-in, same-address MS1 restoration, grant
   lookup, a confirmed payout and real Brave and Eternl connections. Record a
   separate acceptance report. Keep the original gateway evidence unchanged.
+
+[Reproduction, serverless decision and mainnet release gates](STATIC-OPERATIONS.md)

@@ -1,3 +1,14 @@
+import {grantNetwork} from '../access/grant-network.mjs';
+const grantEndpoint=import.meta.env.VITE_GRANT_OGMIOS?.trim();
+const grantNode=grantEndpoint?grantNetwork(grantEndpoint):undefined;
+function grantKey(address:string){return 'ms:ogmios-grant:'+address}
+export async function verifyGrant(address:string,hash:string){
+ if(!grantNode)return included(hash);
+ const key=grantKey(address);
+ if(localStorage.getItem(key)!==hash||!await grantNode.received(address,hash))return false;
+ if(localStorage.getItem(key)===hash)localStorage.removeItem(key);
+ return true;
+}
 import {pollDelay} from './receipt.mjs';
 import {termsData} from '../../../../src/merchant/abi.js';
 import {serializeData} from '@meshsdk/core';
@@ -331,6 +342,7 @@ export async function balanceFor(id:string,address:string):Promise<bigint>{
   const assets=await api.getBalance();
   return BigInt(assets.find(a=>a.unit==='lovelace')?.quantity??'0');
  }
+ if(grantNode)return grantNode.balance(address);
  initProvider();
  await preprod();
  const entries=await provider.fetchAddressUTxOs(address);
@@ -572,10 +584,11 @@ export async function redeemStarter(code:string,user:{address:string}){
 }
 
 export async function readHundred(pub:string){
- initProvider();
- const ledger=provider;
  const api=await import('../access/sapphire.mjs');
  const address=await api.sourceAddress(pub);
+ if(grantNode)return {ledger:undefined,api,inputs:await grantNode.inventory(address)};
+ initProvider();
+ const ledger=provider;
  if(ledger instanceof PreprodKoios&&!(import.meta.env.VITE_LOCAL_KOIOS==='1'&&['localhost','127.0.0.1','[::1]'].includes(location.hostname))){
   const inputs=await readGrants(address);
   invariant(provider===ledger,'Provider changed');
@@ -593,6 +606,8 @@ export async function requestHundred(user:{address:string},contract:string,pub:s
  invariant(k&&k.address===user.address,'Sign in again');
  busy=true;
  try{
+  const pending=grantNode&&localStorage.getItem(grantKey(k.address));
+  if(pending)throw Error('Check Preprod · '+pending);
   const {ledger,api,inputs}=await readHundred(pub);
   invariant(inputs.length>0,tr('Se agotaron las ayudas de 100 tADA. No se envió nada.','No 100 tADA grants remain. Nothing was sent.'));
   invariant(currentUser()===user&&social()===k,'Account changed');
@@ -607,7 +622,24 @@ export async function requestHundred(user:{address:string},contract:string,pub:s
    if(!await reviewTransaction(display({action:'Sapphire Preprod',txId:hash,feeLovelace:'300000',outputs:[95000000,5000000].map(lovelace=>({address:k.address,lovelace}))})))return;
   }finally{title.textContent=before}
   invariant(currentUser()===user&&social()===k,'Account changed');
+  if(grantNode){
+   const now=await grantNode.inventory(await api.sourceAddress(pub));
+   invariant(now.some(({input}:{input:{txHash:string,outputIndex:number}})=>input.txHash===u.input.txHash&&input.outputIndex===u.input.outputIndex),'Grant no longer available');
+   invariant(currentUser()===user&&social()===k,'Account changed');
+  }
   const tx=await api.witness(contract,pub,u.input,k.hash);
+  if(grantNode){
+   const pendingKey=grantKey(k.address);
+   const sendOnce=async()=>{
+    invariant(tx.id===hash&&currentUser()===user&&social()===k&&!localStorage.getItem(pendingKey),'Check pending grant');
+    localStorage.setItem(pendingKey,hash);
+    try{await grantNode.submit(tx.raw,hash)}catch{throw Error('Check Preprod · '+hash)}
+    return {hash};
+   };
+   invariant(navigator.locks,'Web Locks required');
+   return await navigator.locks.request(pendingKey,sendOnce);
+  }
+  invariant(ledger,'Missing ledger');
   invariant(tx.id===hash&&currentUser()===user&&social()===k&&provider===ledger&&!localStorage.getItem(key),'Account changed');
   localStorage.setItem(key,k.address);
   try{invariant(await ledger.submitTx(tx.raw)===hash,'Hash mismatch')}catch{throw Error('Check Preprod · '+hash)}

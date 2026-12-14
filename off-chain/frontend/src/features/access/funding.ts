@@ -9,6 +9,7 @@ import {currentUser,place,currentBalance} from './access';
 import {endpoint,request} from './sponsor.mjs';
 import {phrase as text} from '../../shared/i18n/phrases';
 const query=new URLSearchParams(location.search);
+const direct=!!import.meta.env.VITE_GRANT_OGMIOS?.trim();
 const pinned=import.meta.env.VITE_COMMUNITY_POOL?.trim();
 const contract=(import.meta.env.VITE_SAPPHIRE_CONTRACT||'').trim();
 const pub=(import.meta.env.VITE_SAPPHIRE_PUBKEY||'').trim();
@@ -178,7 +179,7 @@ export function bindFunding(){
  feedback.role='status';settings.id='koios-access';
  settings.append(label,help,planLink,entry,apply,forget,feedback);hundred.after(settings);
  function describeAccess(){
-  settings.hidden=(el('provider-mode') as HTMLSelectElement).value!=='koios'||(import.meta.env.VITE_LOCAL_KOIOS==='1'&&['localhost','127.0.0.1','[::1]'].includes(location.hostname));
+  settings.hidden=direct||(el('provider-mode') as HTMLSelectElement).value!=='koios'||(import.meta.env.VITE_LOCAL_KOIOS==='1'&&['localhost','127.0.0.1','[::1]'].includes(location.hostname));
   label.textContent=lang('Network access · Koios','Acceso a la red · Koios','Acesso à rede · Koios','Доступ к сети · Koios')+(currentToken()?' ✓':'');
   help.textContent=lang('Anonymous requests may be blocked. Use a personal Koios token for this tab only. Never paste an MS1 code or wallet key.','La red puede bloquear consultas anónimas. Usa tu token personal de Koios solo en esta pestaña. Nunca pegues tu MS1 ni claves de billetera.','Consultas anônimas podem ser bloqueadas. Use seu token pessoal Koios só nesta aba. Nunca cole o MS1 nem chaves da carteira.','Анонимные запросы могут блокироваться. Используйте личный токен Koios только в этой вкладке. Не вводите MS1 или ключи кошелька.');
   link.textContent=lang('Free Koios plan','Plan gratuito de Koios','Plano gratuito Koios','Бесплатный тариф Koios');
@@ -210,8 +211,8 @@ export function bindFunding(){
    }catch(e){
    if(token===epoch){
     inventory=null;
-    if(!currentToken())settings.open=true;
-    stockError=e instanceof Error&&/^Koios · (genesis|address_info|address_utxos) · (HTTP [0-9]{3}|network|timeout|invalid|JSON)$/.test(e.message)?e.message:'Preprod';
+    if(!direct&&!currentToken())settings.open=true;
+    stockError=direct?'Ogmios · Preprod':e instanceof Error&&/^Koios · (genesis|address_info|address_utxos) · (HTTP [0-9]{3}|network|timeout|invalid|JSON)$/.test(e.message)?e.message:'Preprod';
    }
   }
   finally{if(token===epoch){reading=false;checked=new Date().toLocaleTimeString();checks++;render()}}
@@ -238,8 +239,8 @@ export function bindFunding(){
    const tx=give?await api.poolTransaction(ref,user,undefined,undefined,undefined,1,false,false,address,false,true):await api.requestHundred(user,contract,pub);
    if(!tx){write('');return}
    announce(text('Esperando confirmación · ','Awaiting confirmation · ')+tx.hash);
-   if(await observe(()=>api.included(tx.hash),sleep)){
-    localStorage.removeItem('ms:track:'+tx.hash);
+   if(await observe(()=>give?api.included(tx.hash):api.verifyGrant(user.address,tx.hash),sleep)&&currentUser()===user){
+    if(give||!direct)localStorage.removeItem('ms:track:'+tx.hash);
     confirmed(give?text('Ayuda pública financiada · 100 tADA','Public grant funded · 100 tADA'):text('Recibiste 100 tADA','Received 100 tADA'));
    }else announce(text('Pendiente. No repitas la solicitud. ','Pending. Do not request again. ')+tx.hash);
   }catch(e){announce(e instanceof Error?e.message:'Sapphire')}
@@ -377,6 +378,15 @@ export function bindFunding(){
  window.addEventListener('merchant-active',async()=>{
   const user=currentUser();if(!user)return;
   const api=await import('../settlement/controller');
+  const pending=direct&&user.id==='google'&&localStorage.getItem('ms:ogmios-grant:'+user.address);
+  if(pending&&/^[0-9a-f]{64}$/.test(pending)){
+   void observe(()=>currentUser()===user?api.verifyGrant(user.address,pending):Promise.resolve(false),sleep).then(ok=>{
+    if(currentUser()===user){
+     if(ok)confirmed(text('Recibiste 100 tADA','Received 100 tADA'));
+     else announce(text('Pendiente. No repitas la solicitud. ','Pending. Do not request again. ')+pending);
+    }
+   });
+  }
   for(const key of Object.keys(localStorage).filter(k=>/^ms:track:[a-f0-9]{64}$/.test(k)&&localStorage.getItem(k)===user.address)){
    const hash=key.slice(9);
    if(await observe(()=>api.included(hash),sleep)&&currentUser()===user){

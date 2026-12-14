@@ -64,3 +64,5 @@ python3 -B scripts/role-demo/irys.test.py
 ```
 
 The first browser exercise blocks every external request, injects a simulated extension and verifies the ledger gate. The second uses synthetic OAuth, provider and sponsor responses. Before claiming hosted success verify every release asset, real Brave and Eternl, account changes, real Google recovery on an independent profile and one approved grant with on-chain receipt. Record the actual origin and the hash, never recovery material. A working wallet login alone does not satisfy these gates.
+
+An [optional Ogmios grant transport](GRANT-TRANSPORT.md) is available for operator testing. It is disabled by default pending live verification.

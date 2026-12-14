@@ -21,12 +21,41 @@ sponsor=ed25519.Ed25519PrivateKey.from_private_bytes(bytes([42])*32)
 pub=sponsor.public_key().public_bytes_raw().hex()
 bank='addr_test1vqwlka9ge0x6y4xxtdwatk2alz0kpv5tz80ymgk76w7plxcke422n'
 state={}
+direct=os.getenv('GRANT_SOCKET_TEST')=='1'
+def ogmios(socket):
+ def respond(raw):
+  q=json.loads(raw)
+  assert set(q)<=set(('jsonrpc','id','method','params'))
+  method=q['method']
+  args=q.get('params')
+  if method=='queryNetwork/genesisConfiguration':
+   assert args=={'era':'shelley'}
+   result=dict(era='shelley',network='testnet',networkMagic=1)
+  elif method=='queryNetwork/tip':
+   result=dict(id='bc'*32,slot=int(time.time())-1655683200)
+  elif method=='queryLedgerState/utxo':
+   a=args['addresses'][0]
+   assert args=={'addresses':[a]} and a.startswith('addr_test1v')
+   def utxo(tx,i,n):
+    return dict(transaction=dict(id=tx),address=a,index=i,value=dict(ada=dict(lovelace=n)))
+   if a==bank:result=[] if state.get('sent') else [utxo('ab'*32,0,100300000)]
+   elif state.get('sent'):
+    result=[utxo(state['txid'],0,95000000),utxo(state['txid'],1,5000000)]
+   else:result=[]
+  else:
+   assert method=='submitTransaction' and args=={'transaction':{'cbor':state['raw']}}
+   state['sent']=state.get('sent',0)+1
+   assert state['sent']==1
+   result=dict(transaction=dict(id=state['txid']))
+  socket.send(json.dumps(dict(jsonrpc='2.0',method=method,id=q['id'],result=result)))
+ socket.on_message(respond)
 def route(r):
  u=urlsplit(r.request.url)
  h={'access-control-allow-origin':'*','access-control-allow-headers':'content-type, authorization','access-control-allow-methods':'POST, GET, OPTIONS'}
  if r.request.method=='OPTIONS':return r.fulfill(status=204,headers=h)
  auth=r.request.headers.get('authorization','')
  if auth and 'token_for_testing' in auth:assert u.hostname=='preprod.koios.rest'
+ if direct and u.hostname=='preprod.koios.rest':return r.abort()
  if u.hostname=='preprod.koios.rest' and state.get('need_token'):
   if auth!='Bearer token_for_testing_123456':return r.abort()
   state.setdefault('routes',set()).add(u.path.split('/')[-1])
@@ -84,6 +113,7 @@ with sync_playwright() as pw:
  ctx=browser.new_context();ctx.route('**/*',route)
  p=ctx.new_page();p.set_default_timeout(15000)
  p.on('pageerror',lambda e:print('error',e))
+ if direct:p.route_web_socket('wss://ogmios.fixture.invalid/**',ogmios)
  p.goto(url)
  for lang in ('ru','pt','es','en'):
   p.set_viewport_size(dict(width=360 if lang in ('ru','es') else 1280,height=800))
@@ -105,6 +135,19 @@ with sync_playwright() as pw:
  state['need_token']=True
  p.click('#saved-device')
  expect(p.locator('#wallet')).to_contain_text('addr_test1')
+ if direct:
+  expect(p.locator('#account-access')).to_contain_text('No funds')
+  p.click('#top-up')
+  expect(p.locator('#koios-access')).to_be_hidden()
+  btn=p.locator('#oasis-action')
+  expect(btn).to_have_text('Receive 100 tADA')
+  btn.click()
+  p.click('#review-dialog button[value=approve]')
+  expect(p.locator('#account-access')).to_contain_text('100 tADA',timeout=25000)
+  assert state['sent']==1 and p.evaluate("!window.cardano && !Object.keys(localStorage).some(k=>k.startsWith('ms:ogmios-grant:'))")
+  print('PASS synthetic Ogmios, blocked Koios, no extension, single exact submission, 95+5 receipt')
+  browser.close()
+  raise SystemExit(0)
  expect(p.locator('#account-access')).to_contain_text('Balance unavailable')
  p.click('#pool-support')
  expect(p.locator('#oasis-action')).to_have_text('Review 100.3 tADA contribution')

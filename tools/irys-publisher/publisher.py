@@ -26,6 +26,16 @@ ADDRESS = re.compile(r'0x[0-9a-fA-F]{40}\Z')
 HASH = re.compile(r'0x[0-9a-fA-F]{64}\Z')
 BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
 
+def grant_endpoint(raw):
+    if not raw:
+        return ''
+    require(re.fullmatch(r'wss://[a-z0-9.-]+(?::[0-9]+)?', raw), 'Expected a public Ogmios WSS origin')
+    u = urlsplit(raw)
+    require(u.hostname and '.' in u.hostname and not u.hostname.endswith('.invalid')
+            and (u.port is None or (u.port > 0 and u.port != 443 and raw.endswith(':'+str(u.port)))),
+            'Invalid or synthetic Ogmios origin')
+    return raw
+
 def valid_item_id(value):
     if not isinstance(value, str) or not 32 <= len(value) <= 44:
         return False
@@ -190,7 +200,7 @@ def build(folder):
     require(re.fullmatch(r'[A-Za-z0-9_-]+\.apps\.googleusercontent\.com',client),'Set the public Google Web client ID')
     env.update(VITE_GOOGLE_CLIENT_ID=client,VITE_GOOGLE_CLIENT_SECRET='',DEMETER_API_KEY='',
         VITE_ROLE_RUNNER='0',VITE_LOCAL_DEMETER='0',VITE_LOCAL_KOIOS='0',VITE_SPONSOR_URL='',
-        VITE_PUBLIC_PREPROD_ENDPOINT='',
+        VITE_PUBLIC_PREPROD_ENDPOINT='',VITE_GRANT_OGMIOS=grant_endpoint(os.environ.get('VITE_GRANT_OGMIOS','')),
         VITE_SAPPHIRE_CONTRACT='0x3C89C9790c8777266510A847e055Ab6c2Ae71Aaa',
         VITE_SAPPHIRE_PUBKEY='491bd3d53f8e08b7a9ab2e1f889e7c7ccf5eab5064f63ccebaf92ee2520c93aa',
         VITE_COMMUNITY_POOL='v2-0b425857adce2db49d4a8e7e4e4de16458420fc962526a0c0bdd39e2c6bed41e.1')

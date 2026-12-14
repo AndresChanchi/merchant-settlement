@@ -61,6 +61,7 @@ export function bindFunding(){
  const hint=el('pool-copy');
  const publicPool=el('pool-summary');
  async function update(quiet=false){
+  if(!panel.open)return;
   const id=++version;
   const user=currentUser();
   explorer.hidden=true;fallback.replaceChildren();
@@ -215,7 +216,7 @@ export function bindFunding(){
   }
   finally{if(token===epoch){reading=false;checked=new Date().toLocaleTimeString();checks++;render()}}
  }
- panel.addEventListener('close',resetStock);
+ panel.addEventListener('close',()=>{resetStock();version++;publicPool.hidden=true});
  document.addEventListener('visibilitychange',()=>void checkStock());
  el('provider-mode').addEventListener('change',()=>{resetStock();void checkStock()});
  window.addEventListener('merchant-funds-updated',()=>void checkStock());
@@ -384,8 +385,7 @@ export function bindFunding(){
   }
  });
  document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',()=>{if(ref&&!working)void update()}));
- if(ref)void update();
- window.setInterval(()=>{if(ref&&!working&&!document.hidden&&!panel.open)void update(true)},45000);
+ window.setInterval(()=>{if(ref&&!working&&!document.hidden&&panel.open)void update(true)},45000);
  window.addEventListener('merchant-funds-updated',()=>void update());
  window.addEventListener('merchant-balance-ready',()=>void update(true));
  el('provider-mode').addEventListener('change',()=>{if(ref)void update()});

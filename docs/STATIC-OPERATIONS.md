@@ -4,6 +4,8 @@ Decision log, 14 December 2026. Scope is post-deadline packaging, security and r
 
 ## Decision for a low-traffic portfolio
 
+First use existing [wallet capabilities](WALLET-ACCESS.md). The remaining provider experiments address independent ledger queries and submission.
+
 Prefer a private Lit Action for the next operator experiment. Keep it outside the browser until there is a public, quota-bounded way to invoke it and retrieve its result. No reliable anonymous paid path was demonstrated. The checked-in lab does not redirect application traffic. Keep the working local preview and the fixture demo separate from hosted acceptance. An unknown balance must remain unknown.
 
 The browser needs results, never the shared provider credential. Serve only public configuration, a version and content digests from Irys. Pin the expected source or release digest independently. A hash delivered alongside mutable content cannot authenticate itself. Use immutable, narrowly parameterized operations such as grant availability. A confidential executor verifies the operation, injects the private header over TLS and returns a small allowlisted result. Never accept a destination URL or arbitrary headers. This pattern works for EVM reads too, with an allowlist of chain, address, method, calldata length and operation-specific decoding. Arbitrum Stylus does not make arbitrary HTTP requests from contract execution.

@@ -4,7 +4,7 @@ import {serializeData} from '@meshsdk/core';
 import {cst} from '@meshsdk/core';
 import {summary} from '../deployment/panel.mjs';
 import {activeSlot,bindOwner,newSlot,selectSlot,slots,syncSlot,unchanged} from '../deployment/journal';
-import {currentUser} from '../access/access';
+import {currentUser,currentBalance} from '../access/access';
 import {decodeAccount,decodeIntent} from '../deployment/recovery';
 import {requestId} from '../../../../src/merchant/request.js';
 import {selected,customerKey} from '../welcome/customers';
@@ -12,6 +12,7 @@ import {permitted,split} from '../welcome/avatar.mjs';
 import {phrase as tr} from '../../shared/i18n/phrases';
 import {social} from '../access/access';
 import {payer} from '../access/payer.mjs';
+import {openTestWallet} from '../../shared/network.mjs';
 import {readWallet,accountChanged,type WalletSession} from '../../shared/wallet-session';
 import {recoverWorkspace,verifySettings} from '../deployment/recovery';
 import {journal,current,save,type Entry,type Manifest} from '../deployment/journal';
@@ -61,7 +62,7 @@ async function readSocial(k:Social):Promise<WalletSession>{
   const wallet=payer(k,utxos.filter(u=>!collateral.includes(u)),collateral,()=>social()===k&&principal===k);
   return {wallet,key:k.hash,keys:new Set([k.hash]),address:k.address,utxos,collateral,reward:''};
 }
-window.addEventListener('merchant-logout',()=>{if(principal){clearWallet();render()}});
+window.addEventListener('merchant-logout',()=>{clearWallet();render()});
 
 let connectedKey='';
 let connectedAddress='';
@@ -70,8 +71,12 @@ const status=(s:string)=>{uiStatus(s.replace(/\b[0-9a-f]{64}\b/g,h=>h.slice(0,12
 const display=(v:unknown)=>JSON.stringify(v,(_,x)=>typeof x==='bigint'?x.toString():x,2);
 const sleep=(ms:number)=>new Promise<void>(r=>setTimeout(r,ms));
 let observedTime:number|undefined;
-function render(){drawBooks();const c=current().customerAddress;renderView({connected:!!wallet,key:connectedKey,busy,chainTime:observedTime,address:connectedAddress,balance:session?.utxos.reduce((n,u)=>n+qty(u,'lovelace'),0n),customerKey:c?deserializeAddress(c).pubKeyHash:undefined});}
-function clearWallet(){principal=undefined;session=undefined;wallet=undefined;connectedAddress='';connectedKey='';element('wallet').textContent='';}
+function hasAccount(){return !!connectedKey&&connectedAddress===currentUser()?.address&&(!principal||social()===principal)}
+function render(){drawBooks();const c=current().customerAddress;renderView({connected:hasAccount(),key:connectedKey,busy,chainTime:observedTime,address:connectedAddress,balance:hasAccount()?currentBalance():undefined,customerKey:c?deserializeAddress(c).pubKeyHash:undefined});}
+window.addEventListener('merchant-balance-display',()=>{
+  if(hasAccount()&&!busy)render();
+});
+function clearWallet(){observedTime=undefined;principal=undefined;session=undefined;wallet=undefined;connectedAddress='';connectedKey='';element('wallet').textContent='';}
 function adopt(s:WalletSession){session=s;wallet=s.wallet;connectedKey=s.key;connectedAddress=s.address;element('wallet').textContent=display({address:s.address,paymentKeyHash:s.key,tAdaLovelace:s.utxos.reduce((n,u)=>n+qty(u,'lovelace'),0n),utxos:s.utxos.length,collateral:s.collateral.length});}
 function preferredKeys(){const m=current();return [m.merchantKey,m.customerAddress?deserializeAddress(m.customerAddress).pubKeyHash:undefined].filter((k):k is string=>!!k);}
 async function preprod(){
@@ -80,13 +85,19 @@ async function preprod(){
 }
 async function verifyWalletNetwork(fresh:WalletSession){const sample=fresh.utxos[0];invariant(sample,'Wallet has no UTxOs');const xs=await provider.fetchAddressUTxOs(sample.output.address);invariant(xs.some(x=>x.input.txHash===sample.input.txHash&&x.input.outputIndex===sample.input.outputIndex),'No matching wallet UTxO on Preprod');}
 async function connected(){
-  invariant(session,'Connect your Preprod account first');initProvider();await preprod();
+  invariant(hasAccount(),'Connect your Preprod account first');
+  const owner=currentUser()!;
+  initProvider();await preprod();
   note('info','Refreshing authorized wallet session');
   unchanged();
-  const fresh=principal?await readSocial(principal):await readWallet(preferredKeys(),session);
+  invariant(currentUser()===owner&&hasAccount(),'Account changed');
+  const fresh=principal?await readSocial(principal):await readWallet([connectedKey,...preferredKeys()],session,owner.id);
+  invariant(fresh.key===connectedKey&&fresh.address===owner.address,'Wallet account changed; reconnect');
   await verifyWalletNetwork(fresh);
   if(principal)invariant(social()===principal&&fresh.address===connectedAddress,'Session expired');
-  adopt(fresh);observedTime=await chainTime(provider);
+  const time=await chainTime(provider);
+  invariant(currentUser()===owner&&hasAccount(),'Account changed');
+  adopt(fresh);observedTime=time;
   note('info',`Wallet session verified: ${connectedKey}`);
   return fresh.wallet;
 }
@@ -185,28 +196,23 @@ export async function dispatch(id:string){
   }else if(/declined|user cancel/i.test(message))message=tr('La wallet rechazó la firma. Abre la extensión, revisa la cuenta y las ventanas pendientes. No se reintentará.','Wallet declined. Open the extension and check the selected account and pending windows. No automatic retry.');
   if(/collateral/i.test(message))message=tr('Necesitas una salida separada de ADA. Usa Preparar 5 tADA y espera la confirmación.','Set aside an ADA output with Prepare 5 tADA and wait for confirmation.');if(accountChanged(e)){clearWallet();uiStatus(t('accountChanged'),true);}else uiStatus(`${t('rejected')} ${message}`,true);}finally{busy=false;render();}
 }
-run('social',async()=>{
-  const k=social();invariant(k,'Sign in with Google first');
-  if(principal!==k)clearWallet();
-  initProvider();await preprod();
-  const fresh=await readSocial(k);
-
-  invariant(social()===k,'Session expired');
-  bindOwner(fresh.key);principal=k;adopt(fresh);
-  note('info','Google · Preprod · '+fresh.utxos.length+' UTxOs');
+// Opening a local book neither authorizes a payment nor certifies chain state.
+function openBook(google:boolean){
+  const user=currentUser();
+  invariant(user&&google===(user.id==='google'),'Select your account first');
+  const k=google?social():undefined;
+  invariant(!google||(k&&k.address===user.address),'Sign in with Google first');
+  const key=deserializeAddress(user.address).pubKeyHash;
+  invariant(user.address.startsWith('addr_test1')&&key&&(!k||key===k.hash),'Invalid account');
+  clearWallet();
+  bindOwner(key);
+  principal=k;connectedKey=key;connectedAddress=user.address;
+  element('wallet').textContent=display({address:user.address,paymentKeyHash:key});
+  note('info',google?'Google · local account':'CIP-30 · local account');
   if(!journal.pending)element('statusbar').hidden=true;
-});
-run('connect',async()=>{
-  clearWallet();initProvider();await preprod();note('info','Opening wallet session');
-  const fresh=await readWallet();
-  invariant(currentUser()?.address===fresh.address,'Account changed');
-  if(fresh.utxos.length)await verifyWalletNetwork(fresh);
-  bindOwner(fresh.key);
-
-  adopt(fresh);note('info',`Wallet connected: ${connectedKey}; ${fresh.collateral.length} collateral UTxOs`);
-  element('statusbar').hidden=!journal.pending;
-
-});
+}
+run('social',()=>openBook(true));
+run('connect',()=>openBook(false));
 run('disconnect',()=>{clearWallet();element('statusbar').hidden=!journal.pending;note('info','Wallet session disconnected locally');});
 const recoveryRef=():SettingsRef=>({policyId:field('recover-policy'),address:field('recover-address'),tokenName:'73657474696e6773'});
 run('use-deployment',async()=>{await connected();invariant(!current().settings,'Existing workspace');const settings=recoveryRef();await verifySettings(provider,settings);save({confirmed:{...current(),settings,merchantKey:connectedKey}});element('statusbar').hidden=true;});
@@ -320,8 +326,8 @@ export async function poolTransaction(ref:string,user:{id:string,address:string}
 
 export async function balanceFor(id:string,address:string):Promise<bigint>{
  if(id!=='google'){
-  const api=await BrowserWallet.enable(id);
-  invariant(await api.getNetworkId()===0&&await api.getChangeAddress()===address,'Account changed');
+  const {wallet:api}:{wallet:BrowserWallet}=await openTestWallet(id,BrowserWallet);
+  invariant(await api.getChangeAddress()===address,'Account changed');
   const assets=await api.getBalance();
   return BigInt(assets.find(a=>a.unit==='lovelace')?.quantity??'0');
  }
@@ -399,6 +405,7 @@ export async function refreshSocial(){
  const k=principal;
  if(!busy&&k&&social()===k){
   try{
+   initProvider();await preprod();
    const fresh=await readSocial(k);
    if(!busy&&principal===k&&social()===k){adopt(fresh);render()}
   }catch{note('warning','Balance pending')}
@@ -409,11 +416,11 @@ function picker(){return element('books') as HTMLSelectElement}
 function drawBooks(){
  const m=current(),list=slots(),select=picker();
  const buyer=activeSlot().includes(':buyer-');
- if(session)document.body.dataset.audience=buyer?'buyer':'seller';
- element('bookbar').hidden=!session;
+ if(hasAccount())document.body.dataset.audience=buyer?'buyer':'seller';
+ element('bookbar').hidden=!hasAccount();
  const cards=element('overview-cards');
- cards.replaceChildren();cards.hidden=!session||buyer;
- if(session&&!buyer){
+ cards.replaceChildren();cards.hidden=!hasAccount()||buyer;
+ if(hasAccount()&&!buyer){
   const names=[tr('Comercios','Stores'),tr('Borradores','Drafts'),tr('Facturas','Invoices')];
   const title=document.createElement('strong');
   title.textContent=(currentUser()?.name??'Preprod')+' · '+tr('En este navegador','On this browser');
@@ -443,7 +450,7 @@ function paused(hash:string){
 }
 const retries=new Map<string,{attempt:number;next:number}>();
 function resumePending(){
- if(!session||busy)return;
+ if(!hasAccount()||busy)return;
  if(journal.pending){
   const hash=journal.pending.txId, key='ms:pause:'+hash;
   const r=retries.get(hash)??{attempt:0,next:0};
@@ -463,7 +470,7 @@ function resumePending(){
  }
 }
 function switchBook(change:()=>void){
- if(!session||busy)return;
+ if(!hasAccount()||busy)return;
  change();
  const input=element('customer') as HTMLInputElement;
  input.value='';input.dispatchEvent(new Event('input'));
@@ -475,24 +482,24 @@ picker().onchange=()=>switchBook(()=>selectSlot(picker().value));
 element('new-store').onclick=()=>switchBook(()=>newSlot('store'));
 element('new-bill').onclick=()=>switchBook(()=>newSlot('invoice'));
 window.addEventListener('storage',e=>{
- if(!busy&&session&&e.key===activeSlot()&&syncSlot()){render();resumePending()}
+ if(!busy&&hasAccount()&&e.key===activeSlot()&&syncSlot()){render();resumePending()}
 });
 window.setInterval(()=>{
- if(session&&journal.pending&&!busy&&!document.hidden)resumePending();
+ if(hasAccount()&&journal.pending&&!busy&&!document.hidden)resumePending();
 },15000);
 let opening:Promise<void>|undefined;
 export async function ensureAccount(){
  if(opening)return opening;
  const user=currentUser();
  if(!user)return;
- if(session&&connectedAddress===user.address)return;
+ if(hasAccount()&&connectedAddress===user.address)return;
  opening=dispatch(user.id==='google'?'social':'connect');
  try{await opening}finally{opening=undefined}
- if(session)resumePending();
+ if(hasAccount())resumePending();
 }
 export async function openBuyer(){
  await ensureAccount();
- if(!session||busy){status(tr('Espera la consulta y abre el enlace de nuevo.','Wait for the check and reopen the link.'));return}
+ if(!hasAccount()||busy){status(tr('Espera la consulta y abre el enlace de nuevo.','Wait for the check and reopen the link.'));return}
  const payment=field('recover-payment');
  invariant(/^[a-f0-9]{64}$/.test(payment),'Invalid invoice');
  const own=slots().find(x=>x.state.confirmed.intent?.terms.marker===payment&&x.state.confirmed.merchantKey===connectedKey);
@@ -504,7 +511,7 @@ export async function openBuyer(){
  render();showView('checkout');resumePending();return true;
 }
 export function merchantHome(){
- if(busy||!session)return;
+ if(busy||!hasAccount())return;
  if(activeSlot().includes(':buyer-')){
   const seller=slots().find(x=>!x.key.includes(':buyer-'));
   if(seller)selectSlot(seller.key);else newSlot('store');
@@ -536,7 +543,7 @@ export async function market(){
 }
 
 document.querySelectorAll('nav [data-view=setup],nav [data-view=treasury]').forEach(link=>link.addEventListener('click',()=>{
- if(!session||busy)return;
+ if(!hasAccount()||busy)return;
  if(activeSlot().includes(':buyer-'))merchantHome();
  document.body.dataset.audience='seller';
  showView((link as HTMLElement).dataset.view!);

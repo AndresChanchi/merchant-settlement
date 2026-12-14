@@ -102,7 +102,10 @@ with sync_playwright() as pw:
  assert pending.value.path().read_text()==p.input_value('#device-code')
  pending.value.delete()
  p.click('#copy-ms1')
+ state['need_token']=True
  p.click('#saved-device')
+ expect(p.locator('#wallet')).to_contain_text('addr_test1')
+ expect(p.locator('#account-access')).to_contain_text('Balance unavailable')
  p.click('#pool-support')
  expect(p.locator('#oasis-action')).to_have_text('Review 100.3 tADA contribution')
  expect(p.locator('#oasis-copy')).to_contain_text('without installing a wallet')
@@ -111,7 +114,6 @@ with sync_playwright() as pw:
  btn=p.locator('#oasis-action')
  expect(p.locator('#oasis-stock')).to_contain_text('could not check')
  expect(btn).to_be_enabled()
- state['need_token']=True
  p.fill('#koios-personal','token_for_testing_123456')
  state['stock']=1
  p.click('#koios-apply')

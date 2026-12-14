@@ -1,3 +1,4 @@
+import {openTestWallet} from '../../shared/network.mjs';
 import {connection} from './connection.mjs';
 import {resume} from './resume.mjs';
 const sessionKey='ms:preprod:login:v1';
@@ -101,8 +102,9 @@ function start(){
    expire();
    if(!backup&&!sharedGateway)localStorage.setItem(sessionKey,JSON.stringify({client,id:data.id,address:key.address,until}));
    else if(!sharedGateway)localStorage.removeItem(sessionKey);
+   const willRefresh=!!pending;
    signedIn('google',backup?'Google + Drive':'Google',key.address);
-   void refresh();
+   if(!willRefresh)void refresh();
   }catch(e){
    if(attempt!==generation)return;
    if(e instanceof Error&&e.message==='OAuth'){status(copy('Ventana cerrada o tiempo agotado. Puedes volver a intentarlo.','Window closed or timed out. Try again.'));return}
@@ -116,6 +118,7 @@ let generation=0, ticker=0, revision=0;
 let cancel=()=>{};
 let active:{id:string,name:string,address:string}|undefined;
 let coins:bigint|undefined;
+let activeMagic:number|undefined;
 const dialog=()=>el('account-box') as HTMLDialogElement;
 function stop(){
  generation++;
@@ -144,8 +147,13 @@ function begin(abort=()=>{}){
 }
 function draw(){
  if(!active)return;
+ el('account-network').textContent=active.id==='google'?
+  copy('Cuenta local · Saldo consultado en Preprod','Local account · Balance source is Preprod','Conta local · Saldo da Preprod','Локальный аккаунт · Баланс в Preprod'):
+  activeMagic===1?'Preprod · CIP-142':
+  copy('Testnet · Verificaremos Preprod antes de operar','Testnet · Preprod checked before transactions','Testnet · Verificaremos a Preprod antes de operar','Testnet · Проверим Preprod перед операцией');
  const balance=balanceLabel(coins,document.documentElement.lang);
  el('balance').textContent=balance;
+ window.dispatchEvent(new Event('merchant-balance-display'));
  el('account-access').textContent=active.name+' · '+balance;
  el('funding-needed').hidden=coins===undefined||coins>=12_000_000n;
  el('funding-needed').textContent=copy('¿Necesitas ADA para empezar? Solicita fondos de prueba.','Need ADA to get started? Request test funds.');
@@ -155,7 +163,8 @@ export function currentUser(){return active}
 let restoring=false;
 let pending='';
 let afterGrant='';
-function signedIn(id:string,name:string,address:string){
+function signedIn(id:string,name:string,address:string,magic?:number){
+ activeMagic=magic;
  active={id,name,address};coins=undefined;
  if(!sharedGateway&&id!=='google'&&!restoring)localStorage.setItem(sessionKey,JSON.stringify({wallet:id,address,until:now()+900}));
  document.body.dataset.signed='yes';
@@ -219,19 +228,18 @@ function scan(){
    try{
     const {BrowserWallet}=await import('@meshsdk/core');
     if(attempt!==generation)return;
-    const wallet=await BrowserWallet.enable(id);
+    const {wallet,magic}:{wallet:import('@meshsdk/core').BrowserWallet,magic?:number}=await openTestWallet(id,BrowserWallet);
     if(attempt!==generation)return;
-    if(await wallet.getNetworkId()!==0)throw Error('network');
     const address=await wallet.getChangeAddress();
     if(!address.startsWith('addr_test1'))throw Error('network');
     if(attempt!==generation)return;
-    signedIn(id,name,address);
+    signedIn(id,name,address,magic);
     stop();
     const version=++revision;
     try{
      const amounts=await wallet.getBalance();
      if(version===revision)coins=BigInt(amounts.find(asset=>asset.unit==='lovelace')?.quantity??'0');
-    }finally{draw()}
+    }catch{if(version===revision)coins=undefined}finally{if(version===revision)draw()}
    }catch(e){
     if(attempt===generation)status(e instanceof Error&&e.message==='network'?copy('Selecciona Preprod.','Select Preprod.'):copy('Acceso cancelado o no disponible.','Access cancelled or unavailable.'));
    }finally{if(attempt===generation)stop()}
@@ -250,7 +258,7 @@ export function bindAccess(){
   if(!active)scan();
   (el('funding') as HTMLDialogElement).close();
   if(d.open){d.close();return}
-  d.show();place(d);
+  d.show();place(d);if(active)void refresh();
  }
  el('account-access').onclick=()=>{pending='';open()};
  el('start-real').onclick=open;
@@ -313,7 +321,7 @@ export function bindAccess(){
  el('logout-access').onclick=end;
  el('access-address').onclick=()=>el('copy-user').click();
  if(!sharedGateway)window.addEventListener('storage',e=>{if(e.key===sessionKey||e.key===null){reset();location.reload()}});
- window.setInterval(()=>{if(!document.hidden&&active)void refresh()},35000);
+ window.setInterval(()=>{if(!document.hidden&&active&&dialog().open)void refresh()},35000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active)void refresh()});
  el('provider-mode').addEventListener('change',()=>void refresh());
  if(!sharedGateway)void restore();
@@ -363,10 +371,10 @@ async function restore(){
    const w=(window as any).cardano?.[v.wallet];
    if(!w||!await w.isEnabled?.())return;
    const {BrowserWallet}=await import('@meshsdk/core');
-   const api=await BrowserWallet.enable(v.wallet);
-   if(await api.getNetworkId()!==0||await api.getChangeAddress()!==v.address||generation!==stamp||active||localStorage.getItem(sessionKey)!==raw)return;
+   const {wallet:api,magic}=await openTestWallet(v.wallet,BrowserWallet);
+   if(!v.address?.startsWith('addr_test1')||await api.getChangeAddress()!==v.address||generation!==stamp||active||localStorage.getItem(sessionKey)!==raw)return;
    restoring=true;
-   try{signedIn(v.wallet,String(w.name||v.wallet),v.address)}finally{restoring=false}
+   try{signedIn(v.wallet,String(w.name||v.wallet),v.address,magic)}finally{restoring=false}
   }else{
    if(!resume(raw,client,now(),(id:string)=>localStorage.getItem('ms:device:'+id)))return;
    const key=await (await import('./device.mjs')).deviceKey(v.id,true);

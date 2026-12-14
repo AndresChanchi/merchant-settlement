@@ -39,6 +39,7 @@ Use disposable Cardano Preprod accounts and test assets only.
 covers all 58 assets. The maintainer completed Google sign-in. The hosted grant check failed
 when Chromium blocked an anonymous Koios read under CORS. Full hosted acceptance remains open.
 The new recovery export and personal token controls require a fresh deployment.
+[Wallet and ledger access](docs/WALLET-ACCESS.md) explains which operations can run without an app provider and how to reproduce the isolated browser checks.
 
 [Read the engineering journey](docs/IRYS.md) from Lit and Oasis Sapphire
 to the Irys incident and remaining zero-knowledge work.

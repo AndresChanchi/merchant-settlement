@@ -56,3 +56,5 @@ creates or stores a wallet, and keeps only a local public-reference journal.
 The ledger quota is read across independent executors; the exact consumed state
 must match the requested slot. Public HTTPS endpoint configuration is still needed
 for automatic execution from a static public site; no discovery registry exists.
+
+See [wallet and ledger access](../../docs/WALLET-ACCESS.md) for connection, balance and Preprod verification boundaries.

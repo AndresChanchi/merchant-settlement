@@ -9,7 +9,8 @@ import {currentUser,place,currentBalance} from './access';
 import {endpoint,request} from './sponsor.mjs';
 import {phrase as text} from '../../shared/i18n/phrases';
 const query=new URLSearchParams(location.search);
-const direct=!!import.meta.env.VITE_GRANT_OGMIOS?.trim();
+const ic=!!import.meta.env.VITE_GRANT_CANISTER?.trim();
+const direct=ic||!!import.meta.env.VITE_GRANT_OGMIOS?.trim();
 const pinned=import.meta.env.VITE_COMMUNITY_POOL?.trim();
 const contract=(import.meta.env.VITE_SAPPHIRE_CONTRACT||'').trim();
 const pub=(import.meta.env.VITE_SAPPHIRE_PUBKEY||'').trim();
@@ -212,7 +213,7 @@ export function bindFunding(){
    if(token===epoch){
     inventory=null;
     if(!direct&&!currentToken())settings.open=true;
-    stockError=direct?'Ogmios · Preprod':e instanceof Error&&/^Koios · (genesis|address_info|address_utxos) · (HTTP [0-9]{3}|network|timeout|invalid|JSON)$/.test(e.message)?e.message:'Preprod';
+    stockError=ic?'ICP · Preprod':direct?'Ogmios · Preprod':e instanceof Error&&/^Koios · (genesis|address_info|address_utxos) · (HTTP [0-9]{3}|network|timeout|invalid|JSON)$/.test(e.message)?e.message:'Preprod';
    }
   }
   finally{if(token===epoch){reading=false;checked=new Date().toLocaleTimeString();checks++;render()}}
@@ -221,7 +222,7 @@ export function bindFunding(){
  document.addEventListener('visibilitychange',()=>void checkStock());
  el('provider-mode').addEventListener('change',()=>{resetStock();void checkStock()});
  window.addEventListener('merchant-funds-updated',()=>void checkStock());
- window.setInterval(()=>void checkStock(),20000);
+ if(!ic)window.setInterval(()=>void checkStock(),20000);
  hundred.onclick=async()=>{
   const user=currentUser(),give=supporting;
   if(!configured||!user||working||(!give&&reading))return;

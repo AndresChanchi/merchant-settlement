@@ -26,6 +26,21 @@ ADDRESS = re.compile(r'0x[0-9a-fA-F]{40}\Z')
 HASH = re.compile(r'0x[0-9a-fA-F]{64}\Z')
 BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
 
+def grant_canister(raw, socket):
+    import base64, zlib
+    if not raw:
+        return ''
+    require(not socket and re.fullmatch(r'[a-z2-7-]{10,63}',raw),'Select one grant transport with a public canister ID')
+    b32=raw.replace('-','')
+    try:
+        value=base64.b32decode(b32.upper()+'='*(-len(b32)%8))
+    except ValueError:
+        raise ValueError('Invalid canister ID') from None
+    canonical=base64.b32encode(value).decode().rstrip('=').lower()
+    require(len(value)>=6 and value[-1]==1 and value[:4]==zlib.crc32(value[4:]).to_bytes(4,'big')
+            and raw=='-'.join(canonical[i:i+5] for i in range(0,len(canonical),5)), 'Invalid canister ID')
+    return raw
+
 def grant_endpoint(raw):
     if not raw:
         return ''
@@ -201,6 +216,7 @@ def build(folder):
     env.update(VITE_GOOGLE_CLIENT_ID=client,VITE_GOOGLE_CLIENT_SECRET='',DEMETER_API_KEY='',
         VITE_ROLE_RUNNER='0',VITE_LOCAL_DEMETER='0',VITE_LOCAL_KOIOS='0',VITE_SPONSOR_URL='',
         VITE_PUBLIC_PREPROD_ENDPOINT='',VITE_GRANT_OGMIOS=grant_endpoint(os.environ.get('VITE_GRANT_OGMIOS','')),
+        VITE_GRANT_CANISTER=grant_canister(os.environ.get('VITE_GRANT_CANISTER',''),os.environ.get('VITE_GRANT_OGMIOS','')),
         VITE_SAPPHIRE_CONTRACT='0x3C89C9790c8777266510A847e055Ab6c2Ae71Aaa',
         VITE_SAPPHIRE_PUBKEY='491bd3d53f8e08b7a9ab2e1f889e7c7ccf5eab5064f63ccebaf92ee2520c93aa',
         VITE_COMMUNITY_POOL='v2-0b425857adce2db49d4a8e7e4e4de16458420fc962526a0c0bdd39e2c6bed41e.1')

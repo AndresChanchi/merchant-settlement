@@ -31,3 +31,7 @@ The browser uses a same-origin Web Lock, records the expected hash in local stor
 On 14 December 2026 the anonymous Demeter and Nacho Preprod WebSocket handshakes required authentication in the research browser. Neither is a verified public route. The synthetic browser run blocked Koios, simulated Google, Sapphire and Ogmios, checked the exact signed CBOR submission once and observed both outputs. No real grant or deployment occurred. This establishes application behavior in a fixture. It does not certify a live node. Existing regression tests run separately with the original configuration.
 
 References include the [Ogmios schema](https://ogmios.dev/api/), [ledger queries](https://ogmios.dev/mini-protocols/local-state-query/), [submission](https://ogmios.dev/mini-protocols/local-tx-submission/), [Koios tiers](https://koios.rest/tiers.html), [Demeter Ogmios](https://demeter.run/docs/ogmios) and [Nacho authentication](https://app.nacho.builders/docs/guides/websocket-connections).
+
+## Sponsored alternative
+
+The optional [Internet Computer experiment](../tools/grant-canister/README.md) selects VITE_GRANT_CANISTER instead of VITE_GRANT_OGMIOS. Leave both unset for legacy behavior.

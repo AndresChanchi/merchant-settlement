@@ -1,0 +1,28 @@
+[package]
+name = "grant_canister"
+edition = "2024"
+version = "0.1.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+candid = "=0.10.42"
+ic-cdk = "=0.20.4"
+ic-cdk-management-canister = "=0.3.0"
+blake2 = "0.10"
+ed25519-dalek = "2"
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+bech32 = "0.11.0"
+
+[profile.release]
+lto = true
+opt-level = "z"
+panic = "abort"
+strip = true
+
+[features]
+pilot = []

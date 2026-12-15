@@ -1,6 +1,9 @@
 import {grantNetwork} from '../access/grant-network.mjs';
 const grantEndpoint=import.meta.env.VITE_GRANT_OGMIOS?.trim();
-const grantNode=grantEndpoint?grantNetwork(grantEndpoint):undefined;
+import {icTransport} from '../access/grant-ic.mjs';
+const canister=import.meta.env.VITE_GRANT_CANISTER?.trim();
+if(canister&&grantEndpoint)throw Error('Select only one grant transport');
+const grantNode=canister?icTransport(canister):grantEndpoint?grantNetwork(grantEndpoint):undefined;
 function grantKey(address:string){return 'ms:ogmios-grant:'+address}
 export async function verifyGrant(address:string,hash:string){
  if(!grantNode)return included(hash);

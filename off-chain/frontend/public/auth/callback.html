@@ -3,7 +3,13 @@
 <script>
 const params = new URLSearchParams(location.search || location.hash.slice(1));
 history.replaceState(null, '', location.pathname);
-if (window.opener) {
+const tab='ms:oauth:tab';
+const saved=JSON.parse(sessionStorage.getItem(tab)||'null');
+if(saved?.flow?.state && saved.flow.state===params.get('state') && saved.flow.redirect===location.origin+location.pathname && !saved.reply){
+  saved.reply={state:params.get('state'),idToken:params.get('id_token'),error:params.get('error')};
+  sessionStorage.setItem(tab,JSON.stringify(saved));
+  location.replace(new URL('../',location.href).href+(saved.hash?.startsWith('#')?saved.hash:''));
+} else if (window.opener) {
   window.opener.postMessage({state:params.get('state'), code:params.get('code'),idToken:params.get('id_token'),error:params.get('error')},location.origin);
   window.close();
 }

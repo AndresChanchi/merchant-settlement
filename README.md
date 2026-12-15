@@ -1,6 +1,6 @@
 # Merchant Settlement
 
-**A note for the judges.** I submitted late while trying to give you a live, fully static demo. The [complete deadline tree](https://github.com/AndresChanchi/merchant-settlement/tree/a0c7cec1cfec86b276f5835b082666ad8496cd08) preserves the financial implementation. Hosting was optional. The last Irys build served all 58 verified assets and Google sign-in worked. The browser could not read the sponsor’s live Cardano Preprod outputs anonymously, so a new user could not reliably claim the first 100 tADA.
+**A note for the judges.** I submitted late while testing optional static hosting. Browse the [complete deadline tree](https://github.com/AndresChanchi/merchant-settlement/tree/a0c7cec1cfec86b276f5835b082666ad8496cd08) or open the [archived Irys demo](https://uoc72ytadpm5oh46x6ryc3y7zgz7go2gj3cl5fjjtpxndq6ui5hq.devnet-1.datasprite-cdn.com/C1KxSukHjqQTHAj8BTkxgzubKS558wvgUhX96MwGqHwc/). Google sign-in worked, but anonymous Cardano Preprod reads blocked reliable access to the first 100 tADA. The [58-file verification report](evidence/verification/irys-ec805da.json) covers a separate [earlier publication](https://z2u6z42fvqz3p3odb7yon5glhuowpszttlhucirtuhffj4jxb4ma.devnet-1.datasprite-cdn.com/EujGbD3JLAthUZshMTRPWzxjEYTNH16ytsVpq9PcKWQF/).
 
 **Developer feedback.** In my own work with QoreChain, Arbitrum, other Ethereum L2s and Solana, I had an easier time finding browser access. For this project the missing piece was a public Cardano Preprod service we could verify from an isolated browser origin for reads, evaluation, submission and confirmation without visitor credentials. Our evidence points to that access gap. It does not implicate eUTxO, signing, Irys storage or the frontend architecture in the final failure. A documented, stable browser profile with test endpoints, explicit origin policies and published quotas would make a substantial difference to builders.
 
@@ -13,39 +13,16 @@
 Programmable, non-custodial merchant treasury and
 settlement infrastructure.
 
-## Hackathon submission provenance
-
-[Browse the full deadline snapshot at a0c7cec](https://github.com/AndresChanchi/merchant-settlement/tree/a0c7cec1cfec86b276f5835b082666ad8496cd08).
-The commit was recorded locally on December 13, 2026, at 12:55:33 COT,
-before the 13:00 deadline. This timestamp does not prove when the commit reached GitHub.
-
-Submission was delayed while experimenting with decentralized
-frontend distribution on Irys Devnet. Although a live URL was
-optional, I wanted to provide judges with direct access to
-the application without relying on conventional hosting.
-
-Subsequent packaging, deployment and CI corrections are
-separate from the deadline implementation.
-
-Judges can reproduce the original implementation by checking
-out the exact snapshot and following the
-[release runbook](docs/RELEASE.md).
-
-[Compare subsequent changes](https://github.com/AndresChanchi/merchant-settlement/compare/a0c7cec1cfec86b276f5835b082666ad8496cd08...main).
+The deadline snapshot was recorded locally on December 13, 2026 at 12:55:33 COT, before 13:00. This does not establish when it reached GitHub. [Reproduce it](docs/RELEASE.md) · [Compare subsequent changes](https://github.com/AndresChanchi/merchant-settlement/compare/a0c7cec1cfec86b276f5835b082666ad8496cd08...main).
 
 ## Try it on Cardano Preprod
 
-Use the [Vercel deployment and acceptance guide](docs/VERCEL.md) or the [local instructions](#preprod-application). A verified public Vercel URL has not been recorded.
-
-[Archived Irys Devnet build · connectivity experiment](https://z2u6z42fvqz3p3odb7yon5glhuowpszttlhucirtuhffj4jxb4ma.devnet-1.datasprite-cdn.com/EujGbD3JLAthUZshMTRPWzxjEYTNH16ytsVpq9PcKWQF/)
+[Open Merchant Settlement](https://merchant-settlement-off-chain.vercel.app/#overview) · [Deployment checks](docs/VERCEL.md) · [Local setup](#preprod-application)
 
 Create an invoice, share its link and split the proceeds when you withdraw.
 Explore backed vouchers, swaps and secured advances in the treasury.
 Use disposable Cardano Preprod accounts and test assets only.
 
-**Hosted build ec805da** · The [gateway report](evidence/verification/irys-ec805da.json)
-covers all 58 assets. The maintainer completed Google sign-in. The hosted grant check failed
-when Chromium blocked an anonymous Koios read under CORS. The static hosting experiment ended there. This archived build predates the recovery export and token controls.
 [Wallet and ledger access](docs/WALLET-ACCESS.md) explains which operations can run without an app provider and how to reproduce the isolated browser checks.
 
 [Read the engineering journey](docs/IRYS.md) from Lit and Oasis Sapphire

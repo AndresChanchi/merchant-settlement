@@ -62,6 +62,7 @@ jobs:
           mise exec -- node tools/vercel/build.mjs --local --fixture
           cd off-chain
           "$RUNNER_TEMP/merchant-venv/bin/python" scripts/role-demo/irys.test.py
+          BLOCK_POPUPS=1 "$RUNNER_TEMP/merchant-venv/bin/python" scripts/role-demo/irys.test.py
   preprod-evidence:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

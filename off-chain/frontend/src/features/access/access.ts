@@ -56,16 +56,37 @@ function start(){
  document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',describe));
  button.onclick=()=>login(false);
  drive.onclick=()=>login(true);
- async function login(backup:boolean){
+ const tab='ms:oauth:tab';
+ const hosted=import.meta.env.VITE_PUBLIC_PREPROD_ENDPOINT==='/api/blockfrost/api/v0';
+ if(hosted){
+  try{
+   const raw=sessionStorage.getItem(tab);
+   sessionStorage.removeItem(tab);
+   if(raw){
+    const saved=JSON.parse(raw);
+    if(saved.reply && saved.flow.client===client && saved.flow.redirect===new URL('/auth/callback.html',location.origin).href &&
+       saved.flow.created<=now() && now()-saved.flow.created<=300 && saved.flow.state===saved.reply.state){
+     queueMicrotask(()=>{el('account-access').click();void login(false,saved)});
+    }
+   }
+  }catch{status(copy('Intenta de nuevo.','Try again.'))}
+ }
+ async function login(backup:boolean,saved?:{flow:Awaited<ReturnType<typeof authorize>>['flow'],reply:unknown}){
   if(!client||(backup&&!secret)){status(copy('Configura Google y recompila.','Configure Google and rebuild.'));return}
-  const popup=window.open('about:blank','_blank','popup,width=500,height=650');
-  if(!popup){status(copy('Permite ventanas emergentes.','Allow popups.'));return}
-  const attempt=begin(()=>popup.close());
+  const popup=saved?null:window.open('about:blank','_blank','popup,width=500,height=650');
+  if(!popup&&!saved&&(!hosted||backup||secret)){status(copy('Permite ventanas emergentes.','Allow popups.'));return}
+  const attempt=begin(()=>popup?.close());
   try{
    const redirect=new URL('auth/callback.html',location.origin+location.pathname).href;
-   const auth=await authorize(client,redirect,backup,!secret);
+   const auth=saved?{flow:saved.flow,direct:true,backup:false,verifier:"",url:""}:await authorize(client,redirect,backup,!secret);
    if(attempt!==generation)return;
-   const reply=await new Promise((resolve,reject)=>{
+   if(!popup&&!saved){
+    sessionStorage.setItem(tab,JSON.stringify({flow:auth.flow,hash:location.hash}));
+    location.assign(auth.url);
+    return;
+   }
+   const reply=saved?saved.reply:await new Promise((resolve,reject)=>{
+    if(!popup)return reject(Error('OAuth'));
     const deadline=Date.now()+300000;
     function finish(){
      window.removeEventListener('message',receive);
@@ -111,7 +132,7 @@ function start(){
    if(e instanceof Error&&e.message==='denied'){status(copy('Acceso denegado. Revisa tu invitación de prueba y el permiso de Drive.','Access denied. Check your test invitation and Drive permission.'));return}
    if(!backup){status(copy('Comprueba el cliente de Google, la hora y el almacenamiento del navegador.','Check Google client, clock and browser storage.'));return}
    status(copy('Revisa la URI autorizada, Drive y los permisos. ','Check redirect URI, Drive and permissions. ')+new URL('auth/callback.html',location.href).href);
-  }finally{if(attempt===generation)stop();popup.close()}
+  }finally{if(attempt===generation)stop();popup?.close()}
  };
 }
 let generation=0, ticker=0, revision=0;

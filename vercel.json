@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "node --version",
+  "buildCommand": "node tools/vercel/build.mjs",
+  "outputDirectory": "off-chain/frontend/dist",
+  "functions": {"api/ledger.mjs": {"maxDuration": 30}},
+  "rewrites": [{"source": "/api/blockfrost/api/v0/:resource*", "destination": "/api/ledger?resource=:resource*"}],
+  "headers": [{"source": "/(.*)", "headers": [
+    {"key":"Referrer-Policy","value":"strict-origin-when-cross-origin"},
+    {"key":"X-Content-Type-Options","value":"nosniff"},
+    {"key":"X-Frame-Options","value":"DENY"}
+  ]}]
+}

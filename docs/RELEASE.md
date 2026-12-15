@@ -1,5 +1,7 @@
 # Release and verification — 13 December 2026
 
+> The hosted release targets Vercel and Cardano Preprod. Historical Irys instructions describe a separate build. [Hosting](../docs/VERCEL.md) · [Decision record](../docs/CONNECTIVITY.md)
+
 [Hosted build, browser limitations and release history](IRYS.md)
 
 ## Product
@@ -26,7 +28,6 @@ Linux x64 or WSL2 Debian; install Git, curl, Python 3 and mise. Use `mise trust`
 ```sh
 mise trust
 mise install
-mise exec -- yaci-devkit download --overwrite
 mise exec -- just build
 mise exec -- just test
 (cd on-chain && mise exec -- aiken check --deny --seed 3182733106 --max-success=1000)
@@ -56,7 +57,7 @@ The signed implementation checkpoint is `3f3c479dffdb6e966176d0e103f0641e5a8d3d9
 
 [GitHub Actions](../.github/workflows/ci.yml) runs mandatory ledger tests and an isolated browser/publisher test job for pushes, pull requests and manual dispatch. No wallet, provider secret, OAuth secret or test funds are used. The browser build uses fixtures and is **not** a release artifact. The README uses the actual GitHub Actions badge. A separate public Preprod check replays the six documented receipts; the additional address inventory is observational, not proof of historical use. Provider outages may fail the live check.
 
-Manual CD uses the [Irys publisher](../tools/irys-publisher/README.md) and a frozen build inventory. The publisher accepts only a clean tracked source tree, public build configuration and a dedicated testnet keystore. Store release journals outside the repository. Verify all manifest routes, hashes, sizes and MIME types, then test the actual OAuth origin, callback and provider CORS in a fresh profile. A build, cost estimate, individual upload receipt or manifest ID alone is not a verified hosted app. Do not repeat an ambiguous transfer/upload or clear its journal. Irys Devnet retention is not guaranteed. A new source revision or Google client ID may change the build. Do not rebuild an already-uploaded directory.
+Historical static packaging used the [Irys publisher](../tools/irys-publisher/README.md) and a frozen build inventory. The publisher accepts only a clean tracked source tree, public build configuration and a dedicated testnet keystore. Store release journals outside the repository. Verify all manifest routes, hashes, sizes and MIME types, then test the actual OAuth origin, callback and provider CORS in a fresh profile. A build, cost estimate, individual upload receipt or manifest ID alone is not a verified hosted app. Do not repeat an ambiguous transfer/upload or clear its journal. Irys Devnet retention is not guaranteed. A new source revision or Google client ID may change the build. Do not rebuild an already-uploaded directory.
 
 ## Competition acceptance
 

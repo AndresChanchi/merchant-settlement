@@ -1,5 +1,7 @@
 # Real Preprod role demonstration
 
+> The hosted release targets Vercel and Cardano Preprod. Historical Irys instructions describe a separate build. [Hosting](../../../docs/VERCEL.md) · [Decision record](../../../docs/CONNECTIVITY.md)
+
 Local-only, three distinct managed test wallets, never user wallet keys. The
 selected role's actions are explicitly requested by a demo visitor; all other
 roles are executed by the local runner. The ledger remains authoritative.

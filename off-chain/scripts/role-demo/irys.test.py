@@ -16,6 +16,8 @@ def token(client,nonce):
 root=Path('frontend/dist').resolve()
 site='https://gateway.irys.xyz'
 prefix='/GtNmfzjLyLc7WTXskAprNyBUfzW8KdENLWfN2AE6kXKD/'
+vercel=os.getenv('VERCEL_FIXTURE')=='1'
+if vercel:site,prefix='https://merchant.vercel.app','/'
 url=site+prefix
 sponsor=ed25519.Ed25519PrivateKey.from_private_bytes(bytes([42])*32)
 pub=sponsor.public_key().public_bytes_raw().hex()
@@ -59,6 +61,26 @@ def route(r):
  if u.hostname=='preprod.koios.rest' and state.get('need_token'):
   if auth!='Bearer token_for_testing_123456':return r.abort()
   state.setdefault('routes',set()).add(u.path.split('/')[-1])
+ if vercel and u.hostname=='preprod.koios.rest':
+  state['unexpected']=True
+  return r.abort()
+ if vercel and u.hostname=='merchant.vercel.app' and u.path.startswith('/api/'):
+  assert u.path.startswith('/api/blockfrost/api/v0/')
+  assert not auth and 'project_id' not in r.request.headers
+  path=u.path.split('/api/v0/')[1]
+  if path=='genesis':return r.fulfill(json={'network_magic':1})
+  if path=='blocks/latest':return r.fulfill(json={'time':int(time.time())})
+  if path.startswith('addresses/'):
+   addr=path.split('/')[1]
+   if parse_qs(u.query).get('page')!=['1']:return r.fulfill(json=[])
+   values=[100300000] if addr==bank and not state.get('sent') else [95000000,5000000] if addr.startswith('addr_test1v') and addr!=bank and state.get('sent') else []
+   return r.fulfill(json=[dict(tx_hash=state.get('txid','ab'*32) if addr!=bank else 'ab'*32,output_index=i,address=addr,amount=[dict(unit='lovelace',quantity=str(n))],data_hash=None,inline_datum=None,reference_script_hash=None) for i,n in enumerate(values)])
+  if path=='tx/submit':
+   assert not state.get('sent') and r.request.post_data_buffer.hex()==state['raw']
+   state['sent']=1
+   return r.fulfill(json=state['txid'],status=202)
+  if path=='txs/'+state.get('txid','-'):return r.fulfill(json={'hash':state['txid'],'valid_contract':True})
+  return r.abort()
  if r.request.url.startswith(url):
   p=(root/(u.path[len(prefix):] or 'index.html')).resolve()
   if root not in p.parents or not p.is_file():return r.abort()
@@ -135,7 +157,7 @@ with sync_playwright() as pw:
  state['need_token']=True
  p.click('#saved-device')
  expect(p.locator('#wallet')).to_contain_text('addr_test1')
- if direct:
+ if direct or vercel:
   expect(p.locator('#account-access')).to_contain_text('No funds')
   p.click('#top-up')
   expect(p.locator('#koios-access')).to_be_hidden()
@@ -145,7 +167,8 @@ with sync_playwright() as pw:
   p.click('#review-dialog button[value=approve]')
   expect(p.locator('#account-access')).to_contain_text('100 tADA',timeout=25000)
   assert state['sent']==1 and p.evaluate("!window.cardano && !Object.keys(localStorage).some(k=>k.startsWith('ms:ogmios-grant:'))")
-  print('PASS synthetic Ogmios, blocked Koios, no extension, single exact submission, 95+5 receipt')
+  assert not state.get('unexpected')
+  print('PASS Vercel adapter fixture, one submission, 95+5' if vercel else 'PASS synthetic Ogmios, blocked Koios, no extension, single exact submission, 95+5 receipt')
   browser.close()
   raise SystemExit(0)
  expect(p.locator('#account-access')).to_contain_text('Balance unavailable')

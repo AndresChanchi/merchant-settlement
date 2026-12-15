@@ -1,5 +1,7 @@
 # Decision record · confidential access for a static dApp
 
+> Historical experiment. These instructions are outside the hosted release. [Hosting](../../docs/VERCEL.md) · [Decision record](../../docs/CONNECTIVITY.md)
+
 Status is experimental. The unit of success is a fresh, independently verified zero-balance grant. This document distinguishes the proposed operating model from measurements.
 
 ## Why local success was misleading

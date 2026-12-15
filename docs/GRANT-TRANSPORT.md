@@ -1,5 +1,7 @@
 # Optional Ogmios transport for Preprod grants
 
+> Historical experiment. These instructions are outside the hosted release. [Hosting](../docs/VERCEL.md) · [Decision record](../docs/CONNECTIVITY.md)
+
 Post-deadline experiment only. The [deadline revision](https://github.com/AndresChanchi/merchant-settlement/tree/a0c7cec1cfec86b276f5835b082666ad8496cd08) and deployed validators remain unchanged. This patch does not change the existing immutable release.
 
 ## What changes

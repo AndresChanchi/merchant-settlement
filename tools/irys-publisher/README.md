@@ -1,5 +1,7 @@
 # Merchant Settlement · Irys Devnet
 
+> Historical experiment. These instructions are outside the hosted release. [Hosting](../../docs/VERCEL.md) · [Decision record](../../docs/CONNECTIVITY.md)
+
 This tool adapts [Vigiver's publisher](https://github.com/AndresChanchi/vigiver/tree/main/tools/irys-publisher) for Cardano Preprod. Arbitrum Sepolia (421614) pays only for the static distribution. There is no guarantee of Devnet retention. Keep a copy of the exact release and both journals. Never copy a password, mnemonic, Google secret or provider key into the site.
 
 ## Distribution

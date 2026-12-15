@@ -1,12 +1,14 @@
 # Static checkout, private API access and repeatable Irys releases
 
+> Historical experiment. These instructions are outside the hosted release. [Hosting](../docs/VERCEL.md) · [Decision record](../docs/CONNECTIVITY.md)
+
 Decision log, 14 December 2026. Scope is post-deadline packaging, security and read-only experiments. [Deadline tree](https://github.com/AndresChanchi/merchant-settlement/tree/a0c7cec1cfec86b276f5835b082666ad8496cd08) preserves the project as recorded locally at 12:55:33 COT. This does not date the push. See [incident chronology](IRYS.md). No change to Cardano validators, account derivation, MS1, CIP-30 or the existing Sapphire sponsor. No production readiness claim.
 
 ## Decision for a low-traffic portfolio
 
 First use existing [wallet capabilities](WALLET-ACCESS.md). The remaining provider experiments address independent ledger queries and submission.
 
-Prefer a private Lit Action for the next operator experiment. Keep it outside the browser until there is a public, quota-bounded way to invoke it and retrieve its result. No reliable anonymous paid path was demonstrated. The checked-in lab does not redirect application traffic. Keep the working local preview and the fixture demo separate from hosted acceptance. An unknown balance must remain unknown.
+The operator evaluated a private Lit Action and closed the experiment. Keep it outside the browser until there is a public, quota-bounded way to invoke it and retrieve its result. No reliable anonymous paid path was demonstrated. The checked-in lab does not redirect application traffic. Keep the working local preview and the fixture demo separate from hosted acceptance. An unknown balance must remain unknown.
 
 The browser needs results, never the shared provider credential. Serve only public configuration, a version and content digests from Irys. Pin the expected source or release digest independently. A hash delivered alongside mutable content cannot authenticate itself. Use immutable, narrowly parameterized operations such as grant availability. A confidential executor verifies the operation, injects the private header over TLS and returns a small allowlisted result. Never accept a destination URL or arbitrary headers. This pattern works for EVM reads too, with an allowlist of chain, address, method, calldata length and operation-specific decoding. Arbitrum Stylus does not make arbitrary HTTP requests from contract execution.
 

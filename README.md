@@ -1,8 +1,14 @@
 # Merchant Settlement
 
+**A note for the judges.** I submitted late while trying to give you a live, fully static demo. The [complete deadline tree](https://github.com/AndresChanchi/merchant-settlement/tree/a0c7cec1cfec86b276f5835b082666ad8496cd08) preserves the financial implementation. Hosting was optional. The last Irys build served all 58 verified assets and Google sign-in worked. The browser could not read the sponsor’s live Cardano Preprod outputs anonymously, so a new user could not reliably claim the first 100 tADA.
+
+**Developer feedback.** In my own work with QoreChain, Arbitrum, other Ethereum L2s and Solana, I had an easier time finding browser access. For this project the missing piece was a public Cardano Preprod service we could verify from an isolated browser origin for reads, evaluation, submission and confirmation without visitor credentials. Our evidence points to that access gap. It does not implicate eUTxO, signing, Irys storage or the frontend architecture in the final failure. A documented, stable browser profile with test endpoints, explicit origin policies and published quotas would make a substantial difference to builders.
+
+**Hosting decision.** This Preprod demo targets [Vercel with a same-origin Demeter function](docs/VERCEL.md). ICP was a pragmatic workaround for the infrastructure gap. We chose to avoid a permanent dependency on it. Mainnet [cycles and outbound HTTPS requests have real costs](https://docs.internetcomputer.org/references/cycle-costs/), and [free development environments have limits](https://docs.internetcomputer.org/developer-tools/). The [investigation and decision record](docs/CONNECTIVITY.md) distinguishes deployed evidence from experiments.
+
 [![Cardano release checks](https://github.com/AndresChanchi/merchant-settlement/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AndresChanchi/merchant-settlement/actions/workflows/ci.yml)
 
-[Try on Preprod](#try-it-on-cardano-preprod) · [On-chain evidence](#reproducible-preprod-deployment) · [Reproduce & test](docs/RELEASE.md) · [Architecture & specifications](spec/README.md) · [Roadmap](docs/ROADMAP.md)
+[Try on Preprod](#try-it-on-cardano-preprod) · [On-chain evidence](#reproducible-preprod-deployment) · [Reproduce & test](docs/RELEASE.md) · [Architecture & specifications](spec/README.md) · [Release scope](docs/SCOPE.md)
 
 Programmable, non-custodial merchant treasury and
 settlement infrastructure.
@@ -29,7 +35,9 @@ out the exact snapshot and following the
 
 ## Try it on Cardano Preprod
 
-[Open the Irys Devnet test build](https://z2u6z42fvqz3p3odb7yon5glhuowpszttlhucirtuhffj4jxb4ma.devnet-1.datasprite-cdn.com/EujGbD3JLAthUZshMTRPWzxjEYTNH16ytsVpq9PcKWQF/)
+Use the [Vercel deployment and acceptance guide](docs/VERCEL.md) or the [local instructions](#preprod-application). A verified public Vercel URL has not been recorded.
+
+[Archived Irys Devnet build · connectivity experiment](https://z2u6z42fvqz3p3odb7yon5glhuowpszttlhucirtuhffj4jxb4ma.devnet-1.datasprite-cdn.com/EujGbD3JLAthUZshMTRPWzxjEYTNH16ytsVpq9PcKWQF/)
 
 Create an invoice, share its link and split the proceeds when you withdraw.
 Explore backed vouchers, swaps and secured advances in the treasury.
@@ -37,12 +45,11 @@ Use disposable Cardano Preprod accounts and test assets only.
 
 **Hosted build ec805da** · The [gateway report](evidence/verification/irys-ec805da.json)
 covers all 58 assets. The maintainer completed Google sign-in. The hosted grant check failed
-when Chromium blocked an anonymous Koios read under CORS. Full hosted acceptance remains open.
-The new recovery export and personal token controls require a fresh deployment.
+when Chromium blocked an anonymous Koios read under CORS. The static hosting experiment ended there. This archived build predates the recovery export and token controls.
 [Wallet and ledger access](docs/WALLET-ACCESS.md) explains which operations can run without an app provider and how to reproduce the isolated browser checks.
 
 [Read the engineering journey](docs/IRYS.md) from Lit and Oasis Sapphire
-to the Irys incident and remaining zero-knowledge work.
+to the Irys incident and the limits of the zero-knowledge experiment.
 [Original deadline publication](evidence/verification/irys-publication.json)
 
 Start with the [release runbook](docs/PREPROD.md).
@@ -61,8 +68,7 @@ The [Sapphire deployment](tools/sapphire/README.md) has passed a runtime and
 signature check. The [first 100 tADA payout](docs/PREPROD.md#verified-payout)
 spent one donor output and supplied the input for the recipient's next mint.
 The current faucet remains open. A separate test contract exercises one
-reservation per enrolled key. Availability depends on fresh donations. The [Irys publisher](tools/irys-publisher/README.md)
-packages the static frontend. See [remaining release checks](docs/ROADMAP.md).
+reservation per enrolled key. Availability depends on fresh donations. See [release scope and evidence](docs/SCOPE.md).
 
 ## Application
 
@@ -74,7 +80,7 @@ These screenshots show the maintainer’s local interface, not independent proof
 
 ## Protocol overview
 
-Merchant Settlement combines checkout, exact settlement, merchant treasury and test DeFi operations without a proprietary financial backend. See the [full design and economic model](docs/DESIGN.md).
+Merchant Settlement combines checkout, exact settlement, merchant treasury and test DeFi operations with browser signing and on-chain settlement. Vercel forwards ledger requests and introduces an availability and data dependency. See the [full design and economic model](docs/DESIGN.md).
 
 ## Development
 
@@ -136,8 +142,7 @@ corresponding tests and deployment evidence.
 
 ## Concurrent settlement and private authentication
 
-Merchant identity is separate from independent treasury UTxOs. The target
-release includes private social authentication, programmable authorization
+Merchant identity is separate from independent treasury UTxOs. The original design explored private social authentication, programmable authorization
 and sponsored transactions, while retaining conventional wallet access.
 See [financial invariants](spec/invariants.md) and
 [account abstraction](spec/account-abstraction.md). These are specifications,
@@ -146,7 +151,7 @@ not claims of deployed functionality.
 ## Engineering continuity
 
 See [engineering handoff](docs/engineering/README.md) for the verified
-checkpoint, reproduction commands and next implementation steps.
+checkpoint, reproduction commands and historical design decisions.
 
 ## Preprod application
 
@@ -198,7 +203,7 @@ Run `mise exec -- just verify-preprod` for a fresh read. The four checkout opera
    a funded payment after expiry. Withdraw the lot using the merchant key.
    Key rotation and multiple concurrent lots require the protocol API.
 
-[Release and verification](docs/RELEASE.md) · [Acceptance and roadmap](docs/ROADMAP.md)
+[Release and verification](docs/RELEASE.md) · [Closed scope](docs/SCOPE.md)
 
 ## Optional HTTP executor for community pools
 
@@ -234,4 +239,4 @@ The following identities are derived from the release blueprint, not a claim tha
 
 ## Release automation
 
-[CI workflow](.github/workflows/ci.yml) · [Manual Irys CD](tools/irys-publisher/README.md) · [Release evidence](docs/RELEASE.md). The hosted URL is pending independent gateway and live browser verification. The badge is live GitHub workflow status, not a claim of success. See [public verification](docs/VERIFICATION.md).
+[GitHub Actions](.github/workflows/ci.yml) checks the repository. The [Vercel Git integration](docs/VERCEL.md) builds from the repository root. [Release evidence](docs/VERIFICATION.md) records which revisions actually passed. The [Irys publisher](tools/irys-publisher/README.md) is retained for historical reproduction.

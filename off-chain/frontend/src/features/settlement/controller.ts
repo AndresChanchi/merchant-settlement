@@ -60,7 +60,7 @@ function initProvider(){
   }
   let endpoint:string;
   if(mode==='local'){invariant(local,'Local proxy is not available on static hosting');endpoint=new URL('/api/blockfrost/api/v0',location.origin).href;}
-  else if(mode==='public'){const configured=import.meta.env.VITE_PUBLIC_PREPROD_ENDPOINT?.trim();invariant(configured,'Public provider not configured');const u=new URL(configured);invariant(u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash,'Invalid public endpoint');endpoint=u.href;}
+  else if(mode==='public'){const configured=import.meta.env.VITE_PUBLIC_PREPROD_ENDPOINT?.trim();invariant(configured,'Public provider not configured');const u=configured==="/api/blockfrost/api/v0"?new URL(configured,location.origin):new URL(configured);invariant(u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash,'Invalid public endpoint');endpoint=u.href;}
   else if(mode==='demeter'){invariant(/^[A-Za-z0-9_-]+$/.test(key),'Enter a Demeter Preprod port key');endpoint=`https://${key}.cardano-preprod.blockfrost-m1.dmtr.host/api/v0`;}
   else {invariant(/^preprod[A-Za-z0-9]+$/.test(key),'Enter a Blockfrost Preprod project ID');endpoint=key;}
   if(providerIdentity!==endpoint){provider=new BlockfrostProvider(endpoint);providerIdentity=endpoint;}

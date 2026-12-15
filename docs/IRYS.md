@@ -1,5 +1,7 @@
 # From a merchant invoice to a static Cardano app
 
+> Historical experiment. These instructions are outside the hosted release. [Hosting](../docs/VERCEL.md) · [Decision record](../docs/CONNECTIVITY.md)
+
 ## What judges can reproduce
 
 [Browse the entire deadline tree](https://github.com/AndresChanchi/merchant-settlement/tree/a0c7cec1cfec86b276f5835b082666ad8496cd08).
@@ -67,7 +69,7 @@ The browser could not check grants. Anonymous Koios access has
 [restricted CORS](https://koios.rest/tiers.html). Chromium reported CORS
 at genesis, while WSL curl timed out separately. Neither establishes an empty fund.
 
-## Current source and release checks
+## Historical source and release checks
 
 - The hosted ec805da version predates the copy, download and personal Koios token
   controls. In a build containing them, open the funding panel and expand

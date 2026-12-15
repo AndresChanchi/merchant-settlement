@@ -1,5 +1,7 @@
 # How much network access does a static checkout need?
 
+> The hosted release targets Vercel and Cardano Preprod. Historical Irys instructions describe a separate build. [Hosting](../docs/VERCEL.md) · [Decision record](../docs/CONNECTIVITY.md)
+
 Post-deadline client packaging experiment. The [deadline tree](https://github.com/AndresChanchi/merchant-settlement/tree/a0c7cec1cfec86b276f5835b082666ad8496cd08) is unchanged. This describes a candidate build. The previously published Irys bytes remain immutable.
 
 ## Reproduce the difference
@@ -36,8 +38,8 @@ After approval, the app checks the witness against the exact transaction and key
 | System | Public input | Private or local input |
 | --- | --- | --- |
 | Irys Devnet | Manifest ID, effective origin, relative asset paths, release hashes | IRYS_ACCOUNT selects an operator keystore. Never distribute signer material. Arbitrum Sepolia 421614 pays for this storage experiment. |
-| Google | VITE_GOOGLE_CLIENT_ID, authorized effective origin and callback including the manifest path | Keep VITE_GOOGLE_CLIENT_SECRET empty. MS1 is sensitive recovery material. Keep it offline, never in URLs or support logs. |
-| Cardano Preprod | VITE_COMMUNITY_POOL identifies V2. Optional VITE_PUBLIC_PREPROD_ENDPOINT must be an unauthenticated HTTPS Blockfrost-compatible base with browser access. | DEMETER_API_KEY belongs in the operator's local relay. An optional personal Koios token lives in tab memory and is readable by code in that page. Never ship a shared token. |
+| Google | VITE_GOOGLE_CLIENT_ID, authorized app origin and callback (manifest path only for archived Irys) | Keep VITE_GOOGLE_CLIENT_SECRET empty. MS1 is sensitive recovery material. Keep it offline, never in URLs or support logs. |
+| Cardano Preprod | VITE_COMMUNITY_POOL identifies V2. The Vercel build pins /api/blockfrost/api/v0. External endpoints require public HTTPS and browser access. | DEMETER_API_KEY belongs in the Vercel function or local relay. An optional personal Koios token lives in tab memory and is readable by code in that page. Never ship a shared token. |
 | Local development | VITE_LOCAL_DEMETER, VITE_LOCAL_KOIOS and VITE_ROLE_RUNNER are disabled for public builds. | Yaci is an isolated ledger for integration tests. Its state cannot prove Preprod availability. |
 | Oasis Sapphire Testnet 0x5aff | VITE_SAPPHIRE_CONTRACT and VITE_SAPPHIRE_PUBKEY pin the witness service. VITE_SPONSOR_URL is a separate optional relay. | SAPPHIRE_ACCOUNT selects the deployer. Neither the keystore nor its password belongs in a build. A testnet sponsor is an experimental trust dependency. |
 

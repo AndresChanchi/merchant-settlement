@@ -1,5 +1,7 @@
 # Preprod operations
 
+> The hosted release targets Vercel and Cardano Preprod. Historical Irys instructions describe a separate build. [Hosting](../docs/VERCEL.md) · [Decision record](../docs/CONNECTIVITY.md)
+
 [Hosted build, browser limitations and release history](IRYS.md)
 
 ## Verified deployment
@@ -66,7 +68,7 @@ unable to report availability. Check any pending contribution by hash first.
    as fee. Another claimant can win a race. Check a pending hash before
    doing anything else. Keep both transaction IDs as evidence.
 
-## Public build configuration
+## Archived Irys build configuration
 
 Use a clean clone and the direct build below after independently verifying the published deployment. The historical external release helper is optional and pinned to its own source revision. See [release and verification](RELEASE.md).
 
@@ -77,7 +79,7 @@ Use a clean clone and the direct build below after independently verifying the p
 | VITE_COMMUNITY_POOL | Public V2 seed. The app has a default. SPONSOR_POOL overrides the helper setting. |
 | VITE_SPONSOR_URL | Leave empty for Sapphire. Only the optional HTTP pool adapter uses it. |
 | VITE_PUBLIC_PREPROD_ENDPOINT | Optional public HTTPS provider with CORS. Anonymous Koios restricts browser origins. Keep personal tokens out of builds. |
-| DEMETER_API_KEY | Optional local proxy only. Never publish. |
+| DEMETER_API_KEY | Server only for Vercel or the optional local proxy. Never publish. |
 | SAPPHIRE_ACCOUNT, SAPPHIRE_ADDRESS | Foundry alias and optional address check for deployment. Unneeded for claiming. |
 | IRYS_ACCOUNT, IRYS_ADDRESS, IRYS_BUILD_DIR | Local [publisher](../tools/irys-publisher/README.md) settings. |
 
@@ -103,4 +105,4 @@ Google identity check, rate limit, or persistent nullifier registry.
 Treat [Sapphire Testnet state](https://docs.oasis.io/build/sapphire/network/)
 as public. This experiment is unsuitable for production assets or secrets.
 See [Vite exposure](https://vite.dev/guide/env-and-mode) and the
-[remaining release gates](ROADMAP.md).
+[closed scope](SCOPE.md).

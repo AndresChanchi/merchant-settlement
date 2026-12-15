@@ -54,6 +54,14 @@ jobs:
         run: |
           (cd off-chain && "$RUNNER_TEMP/merchant-venv/bin/python" scripts/role-demo/irys.test.py)
           (cd tools/irys-publisher && python3 -m unittest test_verify_release && mise exec -- bun install --frozen-lockfile --ignore-scripts && mise exec -- node --test test_item_id.mjs test_signer.mjs)
+      - name: Check Vercel relay, isolated bundle and sponsored onboarding fixture
+        env:
+          VERCEL_FIXTURE: '1'
+          DEMETER_API_KEY: CANARY_26
+        run: |
+          mise exec -- node tools/vercel/build.mjs --local --fixture
+          cd off-chain
+          "$RUNNER_TEMP/merchant-venv/bin/python" scripts/role-demo/irys.test.py
   preprod-evidence:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

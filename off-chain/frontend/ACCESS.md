@@ -1,5 +1,7 @@
 # Preprod account access
 
+> The hosted release targets Vercel and Cardano Preprod. Historical Irys instructions describe a separate build. [Hosting](../../docs/VERCEL.md) · [Decision record](../../docs/CONNECTIVITY.md)
+
 Public builds use a Google ID token and verify its signature, audience,
 nonce and expiry. New accounts offer an MS1 recovery code. Treat it like a private key.
 It contains random recovery material and an address check. It is not the raw

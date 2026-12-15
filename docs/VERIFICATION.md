@@ -1,5 +1,7 @@
 # Public verification
 
+> The hosted release targets Vercel and Cardano Preprod. Historical Irys instructions describe a separate build. [Hosting](../docs/VERCEL.md) · [Decision record](../docs/CONNECTIVITY.md)
+
 [Hosted build, browser limitations and release history](IRYS.md)
 
 All ledger records below are **Cardano Preprod**, not Mainnet or the private Yaci devnet.

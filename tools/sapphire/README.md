@@ -1,5 +1,7 @@
 # Sapphire Testnet and Cardano Preprod
 
+> The hosted release targets Vercel and Cardano Preprod. Historical Irys instructions describe a separate build. [Hosting](../../docs/VERCEL.md) · [Decision record](../../docs/CONNECTIVITY.md)
+
 This is a public experimental faucet. Use only disposable test funds. Every 100.3 tADA UTxO is a public ticket. Anyone can request a signature for any recipient, including every available ticket. There is no registration, rate limit or Sybil protection. Start with one. Never deposit other amounts or native assets. These cannot be reclaimed with the fixed signing policy. The contract has no withdrawal function.
 
 ## Existing deployment

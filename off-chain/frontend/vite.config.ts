@@ -10,7 +10,7 @@ export default defineConfig(({mode}) => {
     ...(process.env.VITE_ROLE_RUNNER==='1'?{'/api/role-demo': {target:'http://127.0.0.1:5174',changeOrigin:true,rewrite:(path:string)=>path.replace(/^\/api\/role-demo/,'')}}:{}),
   };
   return {
-    root, base: './', envDir: root, plugins: [relay(key),nodePolyfills({
+    root, base: './', envDir: process.env.MERCHANT_VERCEL_BUILD==="1"?false:root, plugins: [relay(key),nodePolyfills({
       exclude:['vm'],
       overrides:{crypto:fileURLToPath(new URL('./crypto-browser.mjs',import.meta.url))},
       globals:{Buffer:true,global:true,process:true}})],

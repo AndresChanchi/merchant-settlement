@@ -1,5 +1,7 @@
 # Engineering handoff
 
+> Historical experiment. These instructions are outside the hosted release. [Hosting](../../docs/VERCEL.md) · [Decision record](../../docs/CONNECTIVITY.md)
+
 [Hosted build, browser limitations and release history](../IRYS.md)
 
 This is the project continuation entry point. Read it with `AGENTS.md`,
@@ -263,7 +265,7 @@ meaningful checkpoint. Avoid replacing historical evidence with fabricated logs.
 
 ## Preprod release candidate
 
-Start with [acceptance and roadmap](../ROADMAP.md). The public reference
+Start with [closed release scope](../SCOPE.md). The public reference
 records are pinned in `off-chain/src/merchant/receipt.json`. Rebuild the
 blueprint before verifying. The checkout, wallet, managed actors and
 historical replay have distinct trust boundaries. Local private configuration

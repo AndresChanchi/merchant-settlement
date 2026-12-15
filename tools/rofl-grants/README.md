@@ -1,5 +1,7 @@
 # Merchant Settlement · ROFL grant rehearsal
 
+> Historical experiment. These instructions are outside the hosted release. [Hosting](../../docs/VERCEL.md) · [Decision record](../../docs/CONNECTIVITY.md)
+
 **Testnet experiment after the deadline. No public deployment is claimed.** The [full competition tree](https://github.com/AndresChanchi/merchant-settlement/tree/a0c7cec1cfec86b276f5835b082666ad8496cd08) records the local 12:55:33 COT snapshot on December 13, 2026. Its timestamp does not prove a remote upload time. [Compare later work](https://github.com/AndresChanchi/merchant-settlement/compare/a0c7cec1cfec86b276f5835b082666ad8496cd08...main). This experiment adds operational tooling only. No Aiken, treasury, Google derivation, MS1, CIP-30, sponsor contract or previous release changes.
 
 ## What is being tested

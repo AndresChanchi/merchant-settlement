@@ -1,5 +1,7 @@
 # Merchant Settlement web application
 
+> The hosted release targets Vercel and Cardano Preprod. Historical Irys instructions describe a separate build. [Hosting](../../docs/VERCEL.md) · [Decision record](../../docs/CONNECTIVITY.md)
+
 ## Run locally
 
 See [Preprod configuration](../../docs/PREPROD.md) for the verified sponsor

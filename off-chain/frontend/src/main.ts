@@ -19,6 +19,7 @@ const publicEndpoint=import.meta.env.VITE_PUBLIC_PREPROD_ENDPOINT?.trim();
 (mode.querySelector('option[value=public]') as HTMLOptionElement).disabled=!publicEndpoint;
 (mode.querySelector('option[value=koios]') as HTMLOptionElement).disabled=false;
 mode.value=local&&import.meta.env.VITE_LOCAL_DEMETER==='1'?'local':publicEndpoint?'public':'koios';
+if(publicEndpoint==='/api/blockfrost/api/v0'){mode.closest('label')?.setAttribute('hidden','');}
 function modeUI(){element('provider-secret').hidden=!['demeter','blockfrost'].includes(mode.value);}
 mode.addEventListener('change',()=>{(element('provider-key') as HTMLInputElement).value='';modeUI();});modeUI();
 const root=document.documentElement;root.dataset.theme=localStorage.getItem('ms:theme')??'dark';
